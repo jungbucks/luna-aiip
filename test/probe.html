@@ -458,7 +458,7 @@ async function run() {
       const fame = W().LUNA.state.stats.fame;
       E('olBody').click();
       log('ourlog-tap: 본문을 누르면 댓글이 다 나오고 LIVE·"모두 보기" 꺼짐', lis() === all.length && E('olLive').hidden && !!tapB() && tapB().hidden && !D().querySelector('#olBody .ol-heart')
-        && top().querySelector('.ol-likes').textContent === OLF.fmtCount(OLF.likesFor(post, 'wrong', OLF.fameAt(W().LUNA.state, W().LUNA.state.ep), 'live')) && top().querySelector('.ol-ccount').textContent.includes(String(all.length)), lis() + '/' + all.length + ' likes ' + top().querySelector('.ol-likes').textContent);
+        && top().querySelector('.ol-likes').textContent === OLF.fmtCount(OLF.likesFor(post, 'wrong', OLF.fameAt(W().LUNA.state, W().LUNA.state.ep), 'live', W().LUNA.state.ep)) && top().querySelector('.ol-ccount').textContent.includes(String(all.length)), lis() + '/' + all.length + ' likes ' + top().querySelector('.ol-likes').textContent);
       await sleep(300);
       log('ourlog-wait: 열어 둔 동안 정산은 오지 않음', !popupShown() && E('appOurlog').classList.contains('on'));
       E('olBack').click();
@@ -682,12 +682,13 @@ async function run() {
       W().__olForceMotion = false;
       await nextEp(); await throughStory();
       E('homeOurlog').click(); await until(olOn);
-      { const p4 = D().querySelector('#olBody .ol-post[data-ep="4"]'), fame = W().LUNA.state.stats.fame, later = OLF.fmtCount(OLF.likesFor(OLD.posts[4], 'wrong', OLF.fameAt(W().LUNA.state, 4), 'later'));
+      { const p4 = D().querySelector('#olBody .ol-post[data-ep="4"]'), fame = W().LUNA.state.stats.fame, later = OLF.fmtCount(OLF.likesFor(OLD.posts[4], 'wrong', OLF.fameAt(W().LUNA.state, 4), 'later', 4));
         log('ourlog-reopen: 홈 아이콘으로 다시 열면 그 게시물은 later 숫자, 댓글 다 나옴', posts()[0] === p4 && p4.dataset.v === 'wrong' && lisOf(4) === full4 && p4.querySelector('.ol-likes').textContent === later
-          && later !== OLF.fmtCount(OLF.likesFor(OLD.posts[4], 'wrong', OLF.fameAt(W().LUNA.state, 4), 'live')) && E('olLive').hidden, p4 ? p4.querySelector('.ol-likes').textContent + ' / ' + later : 'no post');
+          && later !== OLF.fmtCount(OLF.likesFor(OLD.posts[4], 'wrong', OLF.fameAt(W().LUNA.state, 4), 'live', 4)) && E('olLive').hidden, p4 ? p4.querySelector('.ol-likes').textContent + ' / ' + later : 'no post');
         const OLS = (await import('/data/strings.js')).STRINGS.ui.ourlog, times = posts().map(p => p.querySelector('.ol-time').textContent);   // 모든 게시물이 "방금"이던 것 — 맨 위만 방금, 지난 게시물은 편 이름
         const epT = n => typeof OLS.epTime === 'function' ? OLS.epTime(n) : '?';
-        log('ourlog-time: 맨 위 게시물만 "방금", 지난 게시물은 편 이름', times.join() === [OLS.now, epT(3), epT(2), epT(1)].join(), times.join()); }
+        const curEp = W().LUNA.state.ep, want = [4, 3, 2, 1].map(n => (n === curEp ? OLS.now : epT(n)));   // 2026-12-09: "방금"은 이번 편 글에만(정산이 끝나 다음 편으로 넘어갔으면 EP4도 편 이름)
+        log('ourlog-time: 이번 편 글만 "방금", 지난 게시물은 편 이름', times.join() === want.join() && times.filter(x => x === OLS.now).length <= 1, times.join() + ' (지금 EP' + curEp + ')'); }
       E('olBack').click(); await until(() => !olOn());
       // EP5: 재생 중 새로 고침 → 이어 하기(Review Focus 5)
       await toNotice('right');

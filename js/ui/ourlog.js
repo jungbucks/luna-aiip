@@ -5,7 +5,7 @@
 import { EPISODES } from '../../data/episodes.js';
 import { STRINGS } from '../../data/strings.js';
 import { OURLOG, ART_READY } from '../../data/ourlog.js';
-import { feedOf, commentsFor, imageKey, captionFor, followersFor, likesFor, fmtCount, variantOf, recordPost, fameAt } from '../ourlog-feed.js';
+import { feedOf, commentsFor, imageKey, captionFor, followersFor, likesFor, fmtCount, variantOf, recordPost, fameAt, isCurrentPost } from '../ourlog-feed.js';
 import { esc } from './chat.js';
 import { idolSVG, getIdol, IDOLS } from './character.js';
 import { openApp, isOpen, onceClosed } from './phone.js';
@@ -57,15 +57,15 @@ function artHTML(ep, variant, post) {
 /* 프로필 사진: 옆에 아이디가 있으니 장식(alt="") — 피드에 같은 이름이 7번 읽히지 않게 */
 const avatar = () => idolSVG(getIdol(), 'neutral', { decorative: true });
 
-/* newest: 피드 맨 위(= 알림으로 연 그 편)만 "방금", 지난 게시물은 편 이름 */
+/* 시간: 이번 편 글만 "방금", 지난 편 글은 편 이름(맨 위 글이어도 지난 편이면 편 이름). newest = 피드 맨 위(생각해 볼 것 한 줄) */
 function postHTML(item, state, liveEp, newest) {
   const S = STRINGS.ui.ourlog;
   const post = OURLOG.posts[item.ep];
   if (!post) return '';
   const mode = item.ep === liveEp ? 'live' : 'later';
   const list = commentsFor(post, item.variant);
-  const likes = likesFor(post, item.variant, fameAt(state, item.ep), mode);   // 올린 때의 📈(지난 게시물이 지금 📈로 다시 계산되지 않게)
-  const when = newest ? S.now : S.epTime(Number.isInteger(item.ep) ? item.ep : 0);
+  const likes = likesFor(post, item.variant, fameAt(state, item.ep), mode, item.ep);   // 올린 때의 📈·그 편의 팔로워(지난 게시물이 지금 값으로 다시 계산되지 않게)
+  const when = isCurrentPost(state, item.ep) ? S.now : S.epTime(Number.isInteger(item.ep) ? item.ep : 0);
   return `<article class="ol-post" data-ep="${item.ep}" data-v="${item.variant}">
     <header class="ol-who"><span class="ol-ava ol-ava-s">${avatar()}</span><b>${esc(OURLOG.account.handle)}</b><span class="ol-time">${esc(when)}</span></header>
     ${artHTML(item.ep, item.variant, post)}
@@ -83,7 +83,7 @@ export function renderFeed(state, liveEp) {
   const feed = state ? feedOf(state) : [];
   const fame = state && state.stats ? state.stats.fame : 0;
   const head = `<section class="ol-acct"><span class="ol-ava">${avatar()}</span>
-    <div class="ol-acct-t"><b>${esc(OURLOG.account.handle)}</b><span>${esc(S.followers)} ${int(followersFor(fame))}</span></div></section>`;
+    <div class="ol-acct-t"><b>${esc(OURLOG.account.handle)}</b><span>${esc(S.followers)} ${int(followersFor(state ? state.ep : 1, fame))}</span></div></section>`;
   const body = feed.length
     ? feed.map((it, i) => postHTML(it, state, liveEp, i === 0)).join('')
     : `<p class="ol-empty">${esc(S.empty)}</p>`;
@@ -106,7 +106,7 @@ function startLive(ep) {
   if (!art || reduced()) { $('olLive').hidden = true; return; }
   const ul = art.querySelector('.ol-comments'), likesEl = art.querySelector('.ol-likes'), countEl = art.querySelector('.ol-ccount');
   const post = OURLOG.posts[ep], state = getState();
-  const target = likesFor(post, art.dataset.v, fameAt(state, ep), 'live');
+  const target = likesFor(post, art.dataset.v, fameAt(state, ep), 'live', ep);
   const items = [...ul.children];
   items.forEach(li => li.remove());
   live = { art, ul, items, shown: 0, likesEl, countEl, target, top: $('olBody').scrollTop, timer: 0, hearts: new Set() };

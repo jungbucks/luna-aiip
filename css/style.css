@@ -189,6 +189,9 @@ button.tap-hint{display:block;background:none;border:0;padding:2px 0;font-weight
 .pop-body .delta{font-weight:800;font-size:16px;text-align:center}
 .pop-body .delta .dl.up{color:var(--good)}
 .pop-body .delta .dl.down{color:var(--bad)}
+.pop-body .delta .dl-note{font-size:14px;font-weight:600;color:var(--warn)}   /* 자금이 0에서 멈출 때 수치 옆 안내(2026-12-09) */
+[data-zero]{color:var(--bad)}
+[data-zero]::after{content:' ' attr(data-zero);font-size:11px;font-weight:700}   /* 자금 0 꼬리표 — 글자는 strings.js moneyZero.tag */
 .pop-body .delta .dl{display:inline-block;white-space:nowrap;margin:0 5px}   /* 이름표가 붙어 길어졌다 — 줄이 바뀌어도 이름과 숫자가 갈라지지 않게(2026-11-24) */
 .pop-title.ok{color:var(--good)}
 .pop-title.warn{color:var(--warn)}

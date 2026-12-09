@@ -4,7 +4,7 @@ import * as engine from './engine.js';
 import * as store from './state.js';
 import { EPISODES } from '../data/episodes.js';
 import { STRINGS } from '../data/strings.js';
-import { startChat, advance, showChoices, choiceOrder, esc, setComposer, sendMine, undoLastMine } from './ui/chat.js';
+import { startChat, advance, showChoices, choiceOrder, esc, setComposer, sendMine, undoLastMine, sysLine } from './ui/chat.js';
 import { showPopup, deltaLine } from './ui/popup.js';
 import { QUIZ } from '../data/quiz.js';
 import * as quiz from './quiz.js';
@@ -18,6 +18,7 @@ import * as notebook from './ui/notebook.js';
 import * as ourlog from './ui/ourlog.js';
 import { initNotebook, openNotebook, askNote, openProduct } from './ui/notebook.js';
 import { clearNotes, loadNotes } from './notes.js';
+import { withFollowers } from './ourlog-feed.js';
 
 let G = null;
 const $ = id => document.getElementById(id);
@@ -52,6 +53,10 @@ function updateStatbar() {
     shownStats[k] = G.stats[k];
   });
   document.querySelectorAll('.js-stat').forEach(el => { el.textContent = G.stats[el.dataset.k]; });   // 메신저 안 점수 알약(끝 값만)
+  // 자금 0 = 숫자 옆에 '바닥' 꼬리표(홈 카드·메신저 알약 둘 다, 2026-12-09) — 0에서 벗어나면(정산 +10) 사라진다
+  [$('stMoney'), ...document.querySelectorAll('.js-stat[data-k="money"]')].forEach(el => {
+    if (G.stats.money === 0) el.dataset.zero = STRINGS.moneyZero.tag; else delete el.dataset.zero;
+  });
   // v0.3.1 최적화: 배지 행은 배지가 실제로 바뀐 때만 재구축 (스탯만 바뀌는 대부분의 갱신에서 DOM 재생성 0)
   const prev = shownBadges;
   const changed = prev.length !== G.badges.length || G.badges.some((b, i) => b !== prev[i]);
@@ -161,7 +166,7 @@ function pickIdol(key) {
 function intro(i) {
   if (i >= STRINGS.intro.length) { store.save(G, 'ep'); enterEp(); return; }
   const c = STRINGS.intro[i];
-  $('introCard').innerHTML = `<div class="intro-emoji">${c.emoji}</div><p>${esc(c.text).replace(/\n/g, '<br>')}</p>
+  $('introCard').innerHTML = `<div class="intro-emoji">${c.emoji}</div><p>${esc(withFollowers(c.text, 1)).replace(/\n/g, '<br>')}</p>
     <button type="button" class="tap-hint" id="introNext">눌러서 계속 (${i + 1}/${STRINGS.intro.length})</button>`;
   $('introCard').onclick = () => intro(i + 1);   // 카드 어디를 눌러도, 단추를 Enter·Space로 눌러도 click 한 번 = 한 장면(keydown은 따로 받지 않는다)
   show('scr-intro');
@@ -198,7 +203,7 @@ function renderScene() {
   const stage = $('storyStage');
   stage.classList.remove('on'); void stage.offsetWidth; stage.classList.add('on');
   $('storyEmoji').textContent = s.emoji;
-  $('storyText').innerHTML = esc(T(s.text)).replace(/\n/g, '<br>');
+  $('storyText').innerHTML = esc(withFollowers(s.text, G.ep)).replace(/\n/g, '<br>');   // {팔로워} = 그 편 기준값(ourlog 프로필과 같은 원천)
   $('storyIdx').textContent = (sceneIdx + 1) + '/' + scenes.length;
   $('storyNext').setAttribute('aria-label', '눌러서 계속 (' + (sceneIdx + 1) + '/' + scenes.length + ')');   // 읽어 주기 이름이 '()'로 비던 것(2026-11-20)
   $('storyNext').focus({ preventScroll: true });   // 키보드: 다음 장면 단추(click은 무대가 받는다 — 한 번에 한 장면)
@@ -261,6 +266,16 @@ function showHint() {
   });
 }
 
+/* 자금이 0에서 멈출 때 수치 옆에 붙이는 말. m = engine.moneyLoss 결과, done = 이미 반영됐는가(정답 팝업) */
+function zeroNote(m, done) {
+  const Z = STRINGS.moneyZero;
+  if (!m.zero) return '';
+  if (m.lost === 0) return Z.already;
+  return m.lost < m.ask ? (done ? Z.shortDone : Z.short)(m.lost) : (done ? Z.exactDone : Z.exact);
+}
+/* 이 반영으로 통장이 막 바닥났으면 채팅에 한 줄(점수 알약의 '바닥' 꼬리표는 updateStatbar가 단다) */
+function warnZero(m) { if (m.zero && m.lost > 0) sysLine(STRINGS.moneyZero.now); }
+
 function showWrongPopup() {
   const w = ep().choices.wrong;
   setExpression('shock');
@@ -270,7 +285,7 @@ function showWrongPopup() {
   showPopup({
     title: w.popup.title,
     html: `<p class="analogy">${esc(w.popup.analogy)}</p>
-      <p class="delta">${deltaLine(w.delta)}</p>
+      <p class="delta">${deltaLine(w.delta, zeroNote(engine.moneyLoss(G, w.delta), false))}</p>
       <p class="lesson">📚 배운 것: ${esc(w.popup.lesson)}</p>`,
     buttons, face: true,
   });
@@ -278,17 +293,19 @@ function showWrongPopup() {
 
 function retryFlow() {
   undoLastMine(STRINGS.ui.rethink);
+  const m = engine.moneyLoss(G, engine.halfDelta(ep().choices.wrong.delta));
   const ev = engine.chooseWrongRetry(G, G.ep, ep().choices.wrong.delta);
   store.save(G, 'ep');
-  updateStatbar(); autoExpression(G);
+  updateStatbar(); autoExpression(G); warnZero(m);
   if (ev) return crisisScene(choicesPhase);
   choicesPhase();   // 오답 비활성 상태로 재선택
 }
 
 function acceptFlow() {
+  const m = engine.moneyLoss(G, ep().choices.wrong.delta);
   const ev = engine.chooseWrongAccept(G, G.ep, ep().choices.wrong.delta);
   store.save(G, 'ep');
-  updateStatbar(); autoExpression(G);
+  updateStatbar(); autoExpression(G); warnZero(m);
   if (ev) return crisisScene(() => quizThen(noteStep));   // 위기 점검 회의 뒤에도 이 편을 끝까지 배운다(2026-11-20)
   quizThen(noteStep);
 }
@@ -296,13 +313,14 @@ function acceptFlow() {
 function rightFlow() {
   const isRetry = G.retryUsed, r = ep().choices.right;
   const got = engine.rightDeltaFor(G, r.delta), halved = !!G.broke;   // 통장이 바닥난 다음 편이면 보상 절반(engine) — 실제로 들어온 값을 보여 준다
+  const m = engine.moneyLoss(G, got);   // 정답의 비용도 0에서 멈춘다 — 실제로 빠진 양을 알린다
   engine.chooseRight(G, G.ep, r.delta);
   store.save(G, 'ep');
-  updateStatbar();
+  updateStatbar(); warnZero(m);
   setExpression('happy');
   showPopup({
     title: r.popup.title + (isRetry ? STRINGS.ui.retrySuffix : ''),
-    html: `<p>${esc(r.popup.body)}</p><p class="delta">${deltaLine(got)}</p>` + (halved ? `<p class="money-zero">${esc(STRINGS.brokeNote)}</p>` : '')
+    html: `<p>${esc(r.popup.body)}</p><p class="delta">${deltaLine(got, zeroNote(m, true))}</p>` + (halved ? `<p class="money-zero">${esc(STRINGS.brokeNote)}</p>` : '')
       + (isRetry && G.badges.filter(b => b === 'half').length === 1 ? `<p class="money-zero">${esc(STRINGS.ui.halfNote)}</p>` : ''),   // 다시 생각해 고친 첫 편에서 한 줄 — 이해는 다음 적용 문제로 확인
     buttons: [{ label: '계속 →', cb: () => quizThen(noteStep) }], face: true,
   });

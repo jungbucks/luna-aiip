@@ -28,7 +28,7 @@ async function openIn(src, ms = 2500) {
 async function run() {
   if (!AUTOMATED) { out.textContent = '자동 검사 전용 페이지입니다. 아무것도 하지 않았습니다.\n'; return; }
   try {
-    for (const p of ['test/probe-shots.html', 'test/probe-shots.html?scene=home', 'test/probe.html']) {
+    for (const p of ['test/probe-shots.html', 'test/probe-shots.html?scene=home', 'test/probe.html', 'test/probe-playtest.html']) {
       seed();
       const text = await openIn('/' + p);
       log(p + ' — ?probe=1 없이 열면 게임 저장을 건드리지 않음', intact(), dump());

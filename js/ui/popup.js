@@ -3,10 +3,12 @@ import { esc } from './chat.js';
 import { idolSVG, getIdol, getExpression } from './character.js';
 
 /* 수치 색은 결과(정답/오답)가 아니라 부호로: +는 초록, -는 빨강(2026-11-20) */
-export function deltaLine(delta) {
+/* moneyNote: 자금이 0에서 멈출 때 자금 수치 바로 뒤 괄호 안내(2026-12-09) — 글자 그대로 넣으므로 여기서 esc */
+export function deltaLine(delta, moneyNote = '') {
   // 이름표(자금·인지도·신뢰)를 홈 카드와 같게 붙인다(2026-11-24 플레이테스트 [8])
   const part = (emoji, name, v) => (v ? `<span class="dl ${v > 0 ? 'up' : 'down'}">${emoji} ${name} ${v > 0 ? '+' : ''}${v}</span>` : '');
-  return [part('💰', '자금', delta.money), part('📈', '인지도', delta.fame), part('🛡️', '신뢰', delta.safety)].filter(Boolean).join('  ');
+  const money = part('💰', '자금', delta.money);
+  return [money && moneyNote ? money + ` <span class="dl-note">(${esc(moneyNote)})</span>` : money, part('📈', '인지도', delta.fame), part('🛡️', '신뢰', delta.safety)].filter(Boolean).join('  ');
 }
 
 /* ESC·Tab(2026-11-20): 떠 있는 동안 Tab은 팝업 안에서만 돌고, ESC는 escBtn(닫기에 해당하는 단추)을 누른다.

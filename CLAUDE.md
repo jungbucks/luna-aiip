@@ -3,7 +3,9 @@
 지식재산권 6종 학습 선택형 스토리 웹게임(고교 수업용) + 자매 페이지 도감(`dogam.html`, AI 지재권 쟁점 12건).
 바닐라 ES 모듈, 빌드 없음. 스펙 `SPEC.md`(v3) · 계획 `ROADMAP.md`(10항목).
 
-## 현재 상태 (2026-11-26)
+## 현재 상태 (2026-12-09)
+
+- **플레이테스트 7항목 반영(2026-12-09, 미커밋·미배포)**: ① **팔로워 수 단일 원천** `ourlog-feed.js FOLLOWER_BASE`(편별 기준값 10만·25만·50만·60만·75만·90만) — 내레이션은 숫자를 직접 쓰지 않고 `{팔로워}` 토큰(`withFollowers(text, ep)`, 인트로·EP3), ourlog 프로필은 `followersFor(ep, fame)` = 기준값 + 📈에 따른 덤 0~15%(기준값 아래로 안 내려감). 좋아요도 `likesFor(post, variant, fame, mode, ep)`로 그 편 팔로워 기준. 기준값을 바꾸면 내레이션도 같이 바뀐다 ② **자금이 0에서 멈출 때** `engine.moneyLoss`(표시용, 규칙 그대로) → 알림창 수치 옆 괄호(`STRINGS.moneyZero`, `popup.js deltaLine(delta, note)`) + 0이 된 순간 채팅 한 줄 + 점수 옆 '바닥' 꼬리표(`data-zero`, updateStatbar), 정산 문구 과거형 ③ **위기 점검 회의 목록** `ending.js crisisGroups` = 놓치고 그대로 진행한 편(배지 none, + 지금 다시 고르는 중인 편)만 own·others, 다시 생각해서 맞힌 편(half)은 "처음엔 놓쳤지만 바로잡은 것" 묶음 ④ 엔딩 📈 한 줄 "4개 편에서는"/"EP3에서는"(`fameLine(f, 편 번호 목록)`), 생존 엔딩 문단 = lead → debtLine → tail(`surviveBody`) ⑤ 회의 제목 🗂️ 제거, 단추 "🛡️ 신뢰 30으로 EP n 이어서 하기" ⑥ ourlog 시간 = 이번 편(`state.ep`) 글만 "방금"(`isCurrentPost`) ⑦ 단톡방 인원은 데이터가 이미 맞아(EP6 (4)→나감 (3)) 고치지 않고 verify로 고정 — **사용자 원문이 끊겨 의도 미확인**. 저장 구조는 그대로(새 칸 없음). verify 185 · 화면 검사 `node test/run-probe.mjs test/probe-playtest.html --budget=150000`. ⚠️ 새 문구(moneyZero·fixedHead·정산 문구·회의 단추) 교사 검수 대기.
 
 - **인증서(2026-11-26, 미커밋·미배포)**: 엔딩 화면 아래 카드의 **[인증서 받기]** → 이름 한 번 확정 → 1600×1000 PNG 미리보기 + [인증서 PNG 저장] + (휴대폰) [공유·사진에 저장]. 공용 파일 js/completion-certificate.js · css/completion-certificate.css — **윤리시티 4게임 배포 사본과 같은 파일, 고치면 다섯 곳 함께**(ethicity-data · ethicity-privacy · ethicity-publicness/publicness · ethicity-transparency, 맞추는 도구 D:/Works/_workspace/cert-preview/sync2.cjs). 그림 = 게임 대표 그림 배경(script 태그 data-art · data-art-focus) + 인물(data-figure 또는 mount의 art) + 큰 이름 + 인장(GAME CLEAR · 날짜 · 완주) + 회차마다 다른 별자리 + 번호표. 번호 = 접두어 + 6자리(LUNA-AB12CD, 0·1·I·O 없음, 서버 검증용 아님). 색 = data-paper · data-ink · data-accent. 루나는 main.js certExtras()가 고른 아이돌 그림 + 운영 결과 · 처음 판단 · 새 사례 적용 세 줄(문구 STRINGS.report.cert*). 단위 검사 node --test test/completion-certificate.test.cjs(12). ⚠️ E2E 프로브가 인증서 연결(기록 지우기가 GameCertificate.begin() 뒤로 미뤄져 비동기) 때문에 흔들린다 — --budget=150000에서 213/214, 돌 때마다 다른 곳에서 실패, 프로브에 기다림을 넣어야 함(미해결). verify [배포]는 두 파일을 git add 하면 통과. 실제 폰 저장 · Padlet 올리기 · 다섯 게임 엔딩에서 실제로 카드가 뜨는지는 미확인(캡처 도구 shoot.cjs로 그림과 카드만 봄).
 - **모바일 탭 하이라이트 끔(2026-11-26, push됨)**: `html{-webkit-tap-highlight-color:transparent}`(style.css·dogam.css).
@@ -99,7 +101,7 @@ _config.yml         Pages(Jekyll) 배포 범위: test·docs·CLAUDE/SPEC/ROADMAP
 
 ## 검증 (수정 후 필수)
 
-1. 게임 `node test/verify.mjs`(163건) — 미달 시 배포 금지. 도감 `node test/verify-dogam.mjs`(20건) + `node test/run-probe.mjs test/probe-dogam.html`(45건). 게임 E2E 214건.
+1. 게임 `node test/verify.mjs`(185건) — 미달 시 배포 금지. 도감 `node test/verify-dogam.mjs`(20건) + `node test/run-probe.mjs test/probe-dogam.html`(45건). 게임 E2E 214건.
 2. E2E 프로브(구조·흐름 변경 시): **`node test/run-probe.mjs`** 한 줄(종료 코드 0 = 전부 PASS). 배포본만으로 도는지는 `--pages`(올라갈 파일만 서빙). 가드는 `node test/run-probe.mjs test/probe-guard.html`. 캡처는 `node test/run-probe.mjs test/probe-shots.html --shot=<png> --url="/__probe.html?scene=home&theme=light&w=1366&h=700" --size=1366,700`. 아래는 실행기가 대신 해 주는 옛 수동 절차(원리 참고용): **게임과 같은 오리진에서 서빙 필수** — file:// 프로브 + http iframe은 크로스오리진으로 조용히 죽는다(2026-07-15 실제 발생). 절차: `probe.html`을 루트에 복사 → Node 정적 서버(scratchpad) → `msedge --headless=new --user-data-dir=<임시> --virtual-time-budget=20000 --dump-dom http://localhost:PORT/...` → 수확 후 복사본 삭제. 채팅은 타이핑 인디케이터 때문에 메시지당 최대 2탭.
 
 ## 참고 문서

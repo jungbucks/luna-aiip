@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<!-- probe-playtest.html — 2026-12-09 플레이테스트 수정 7항목의 화면 검사.
+     실행: node test/run-probe.mjs test/probe-playtest.html --budget=120000
+     저장(luna_save_v1)을 심고 [이어서 하기]로 원하는 편·점수에서 시작한다. 계산 자체는 verify.mjs [플레이테스트 2026-12-09]가 본다.
+     보안 검토 2026-11-18 A: 자동화 브라우저 + ?probe=1에서만 저장을 만진다(probe-guard.html이 지킨다). -->
+<meta charset="utf-8">
+<pre id="out"></pre>
+<iframe id="f" width="480" height="800"></iframe>
+<script>
+const out = document.getElementById('out');
+const log = (name, ok, extra = '') => out.textContent += (ok ? 'PASS ' : 'FAIL ') + name + (extra ? ' — ' + extra : '') + '\n';
+const f = document.getElementById('f');
+const D = () => f.contentDocument, W = () => f.contentWindow;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function until(fn, ms = 8000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) { try { if (fn()) return true; } catch (e) {} await sleep(50); }
+  return false;
+}
+const E = id => D().getElementById(id);
+const active = id => E(id).classList.contains('active');
+const txt = id => E(id).textContent;
+const home = () => E('scr-ep').dataset.home;
+const popupShown = () => E('popup').classList.contains('show');
+const ptitle = () => D().querySelector('.pop-title').textContent;
+const pbody = () => D().querySelector('.pop-body').textContent;
+const pbtns = () => [...D().querySelectorAll('#popup .pop-btn')];
+const press = async find => { await until(() => { const b = find(); return b && !b.disabled; }); find().click(); };
+const errs = () => (W().__errs || []).join(' | ');
+
+const game = over => ({ schemaVersion: 1, idol: 'luna', ep: 1, stats: { money: 50, fame: 20, safety: 70 }, badges: [null, null, null, null, null, null], wrongs: [], crisisCount: 0, retryUsed: false, ending: null, broke: false, brokeEver: false, ...over });
+let bootN = 0;
+/* 저장을 심고 새로 열어 [이어서 하기] → 그 편의 스토리 화면. raw = 저장 통째로(옛 구조 검사) */
+async function boot(over, raw) {
+  f.src = 'about:blank'; await sleep(50);
+  localStorage.setItem('luna_save_v1', JSON.stringify(raw || { schemaVersion: 1, game: game(over), phase: 'ep' }));
+  localStorage.removeItem('luna_notes_v1');
+  f.src = '/index.html?pt=' + (++bootN);
+  await until(() => W().LUNA && E('btnContinue') && active('scr-title'));
+  if (E('btnContinue').style.display === 'none') return false;
+  E('btnContinue').click();
+  return until(() => active('scr-ep') && home() === 'story');
+}
+/* 스토리 끝까지 — 지나온 장면 글을 모아 돌려준다 */
+async function story() {
+  const seen = [];
+  for (let i = 0; i < 8 && home() !== 'notify'; i++) { seen.push(txt('storyText')); E('storyStage').click(); await sleep(80); }
+  await until(() => home() === 'notify' && E('notifBanner').classList.contains('in'));
+  return seen.join('\n');
+}
+async function toChoices() {
+  E('notifBanner').click(); await until(() => E('phoneWrap').classList.contains('on'));
+  for (let i = 0; i < 80 && !D().querySelector('#chatChoices .choice-btn'); i++) { E('chatLog').click(); await sleep(70); }
+  return until(() => !!D().querySelector('#chatChoices .choice-btn'));
+}
+const pick = k => D().querySelector('#chatChoices .choice-btn[data-k="' + k + '"]').click();
+const openOurlog = async () => { E('homeOurlog').click(); return until(() => E('appOurlog').classList.contains('on') && !!D().querySelector('#olBody .ol-acct-t')); };
+const profile = () => D().querySelector('#olBody .ol-acct-t span').textContent;
+const toNum = s => { const m = /([0-9.,]+)(만?)/.exec(s); return m ? Math.round(parseFloat(m[1].replace(/,/g, '')) * (m[2] ? 10000 : 1)) : NaN; };
+const zeroTag = () => [E('stMoney'), D().querySelector('.js-stat[data-k="money"]')].map(el => el.dataset.zero || '').join('/');
+
+const AUTOMATED = navigator.webdriver === true && new URLSearchParams(location.search).get('probe') === '1';
+async function run() {
+  if (!AUTOMATED) { out.textContent = '자동 검사 전용 페이지입니다. 아무것도 하지 않았습니다.\n'; return; }
+  try {
+    const OLF = await import('/js/ourlog-feed.js'), S = (await import('/data/strings.js')).STRINGS;
+
+    /* ── [1] 팔로워: 내레이션과 ourlog 프로필 ── */
+    for (const idol of ['sol', 'luna']) {            // 인트로(새 판): 팔로워 10만 → EP1 ourlog
+      f.src = 'about:blank'; await sleep(50);
+      localStorage.removeItem('luna_save_v1'); localStorage.removeItem('luna_notes_v1');
+      f.src = '/index.html?pt=' + (++bootN);
+      await until(() => W().LUNA && E('btnNew') && active('scr-title'));
+      E('btnNew').click(); await until(() => active('scr-select'));
+      D().querySelector('.sel-card[data-idol="' + idol + '"]').click();
+      let intro = '';
+      for (let i = 0; i < 6 && !active('scr-ep'); i++) { await until(() => active('scr-intro') || active('scr-ep'), 2000); if (active('scr-intro')) { intro += txt('introCard'); E('introCard').click(); } await sleep(80); }
+      await story(); await openOurlog();
+      const n = toNum(profile());
+      log(`[1] ${idol} 인트로 "팔로워 10만" ↔ EP1 ourlog 프로필(📈20)`, intro.includes('팔로워 10만.') && !intro.includes('{') && n >= 100000 && n <= 115000 && profile() === S.ui.ourlog.followers + ' ' + OLF.fmtCount(OLF.followersFor(1, 20)), profile());
+    }
+    for (const idol of ['sol', 'luna']) for (const fame of [5, 90]) {   // EP3 시작: 팔로워 50만 ↔ ourlog(📈 낮을 때·높을 때)
+      await boot({ idol, ep: 3, stats: { money: 50, fame, safety: 70 }, badges: ['full', 'full', null, null, null, null] });
+      const st = await story(); await openOurlog();
+      const n = toNum(profile());
+      log(`[1] ${idol} EP3 내레이션 "팔로워 50만" ↔ ourlog 프로필(📈${fame})`, st.includes('팔로워 50만.') && !st.includes('{') && n >= 500000 && n <= 575000 && profile() === S.ui.ourlog.followers + ' ' + OLF.fmtCount(OLF.followersFor(3, fame)), profile());
+    }
+    { const seen = [];                                // 나머지 편: 프로필 = 그 편 기준값 이상, 편이 갈수록 커짐
+      for (const ep of [1, 2, 4, 5, 6]) {
+        await boot({ idol: ep % 2 ? 'sol' : 'luna', ep, stats: { money: 50, fame: 5, safety: 70 }, badges: [1, 2, 3, 4, 5, 6].map(i => (i < ep ? 'full' : null)) });
+        const st = await story(); await openOurlog();
+        seen.push({ ep, n: toNum(profile()), ok: toNum(profile()) >= OLF.followerBase(ep) && !/팔로워\s*[0-9]/.test(st) });
+      }
+      log('[1] EP1·2·4·5·6(📈5): 프로필이 그 편 기준값 이상이고 편마다 늘어남, 내레이션에 다른 팔로워 숫자 없음', seen.every((x, i) => x.ok && (i === 0 || x.n > seen[i - 1].n)), seen.map(x => 'EP' + x.ep + '=' + x.n).join(' ')); }
+
+    /* ── [6] 지난 글 시간 + [8] 옛 구조 저장 ── */
+    { const ok = await boot(null, { schemaVersion: 1, phase: 'ep', game: { idol: 'sol', ep: 3, stats: { money: 40, fame: 35, safety: 50 }, badges: ['half', 'none', null, null, null, null], wrongs: [1, 2], courtCount: 0, retryUsed: false, ending: null } });
+      await story(); await openOurlog();
+      const times = [...D().querySelectorAll('#olBody .ol-post')].map(p => p.dataset.ep + ':' + p.querySelector('.ol-time').textContent);
+      log('[8] 옛 구조 저장(courtCount, postFame·broke·quiz·epStart 없음) → 이어 하기·ourlog 열기, 오류 0', ok && W().LUNA.state.crisisCount === 0 && errs() === '', errs());
+      log('[6] EP3 중: EP2·EP1 글 모두 편 이름("방금" 없음)', times.join() === '2:EP2,1:EP1', times.join());
+      const likes = () => [...D().querySelectorAll('#olBody .ol-likes')].map(x => x.textContent).join();
+      const l0 = likes(); W().LUNA.state.stats.fame = 95; E('olBack').click(); await sleep(100); await openOurlog();
+      log('[9] 지난 글 좋아요: 옛 저장(postFame 없음)은 지금 📈를 따르고, 적어 둔 뒤에는 고정', likes() !== l0, l0 + ' → ' + likes());
+      W().LUNA.state.postFame = { 1: 30, 2: 30 }; E('olBack').click(); await sleep(100); await openOurlog();
+      const l1 = likes(); W().LUNA.state.stats.fame = 10; E('olBack').click(); await sleep(100); await openOurlog();
+      log('[9] 지난 글 좋아요 고정(📈가 바뀌어도 그대로), 프로필 팔로워는 📈를 따라 움직임', likes() === l1 && profile() === S.ui.ourlog.followers + ' ' + OLF.fmtCount(OLF.followersFor(3, 10)), l1 + ' / ' + likes() + ' / ' + profile()); }
+
+    /* ── [2] 자금이 0에서 멈출 때: 자금 15에서 -30 오답 ── */
+    { await boot({ ep: 1, stats: { money: 15, fame: 20, safety: 70 } });
+      await story(); await toChoices();
+      pick('wrong'); await until(() => popupShown() && pbtns().length === 2);
+      const delta = D().querySelector('.pop-body .delta').textContent;
+      log('[2] 오답 알림창 수치 줄: "자금 -30 (남은 15만 빠지고 통장이 바닥나요)"', /자금 -30 \(남은 15만 빠지고 통장이 바닥나요\)/.test(delta) && W().LUNA.state.stats.money === 15, delta);
+      await press(() => pbtns().find(b => b.textContent.includes('대가를 치르고')));
+      await until(() => popupShown() && ptitle().includes('새 사례 적용'));
+      const sys = [...D().querySelectorAll('#chatLog .msg-sys')].map(x => x.textContent);
+      log('[2] 0이 된 순간: 채팅에 "통장이 바닥났어요" 한 줄 + 점수 옆 "바닥" 꼬리표(홈 카드·메신저), 자금 0', W().LUNA.state.stats.money === 0 && sys.includes(S.moneyZero.now) && zeroTag() === '바닥/바닥' && txt('stMoney') === '0', sys.join(' | ') + ' / ' + zeroTag());
+      for (let i = 0; i < 6 && !(E('appNotes').classList.contains('on') && E('noteInput')); i++) { await press(() => pbtns()[0]); await sleep(400); }   // O/X 두 문항
+      await until(() => E('appNotes').classList.contains('on') && !!E('noteInput'));
+      const inp = E('noteInput'); inp.value = '구독은 듣는 권리이고 학습은 따로 허락이 필요하다'; inp.dispatchEvent(new (W().Event)('input', { bubbles: true })); await sleep(50); E('noteSave').click();
+      if (await until(() => !E('olNotice').hidden, 4000)) E('olSkip').click();
+      await until(() => popupShown() && ptitle().includes('정산'));
+      log('[2] 정산 문구: 과거형("이번 달 한때 통장이 바닥났어요") + 보상 절반 안내, 이때 자금 10·꼬리표 사라짐', pbody().includes('이번 달 한때 통장이 바닥났어요') && pbody().includes('다음 편에서는 정답을 골라도 📈·🛡️ 보상이 절반만 들어와요.')
+        && W().LUNA.state.stats.money === 10 && W().LUNA.state.broke === true && zeroTag() === '/', pbody().slice(0, 90) + ' / ' + zeroTag()); }
+    { await boot({ ep: 1, stats: { money: 15, fame: 20, safety: 70 } });   // 다시 선택(절반 -15 → 딱 0) → 정답(이미 0)
+      await story(); await toChoices();
+      pick('wrong'); await until(() => popupShown() && pbtns().length === 2);
+      await press(() => pbtns().find(b => b.textContent.includes('다시 선택')));
+      await until(() => !popupShown() && !!D().querySelector('#chatChoices .choice-btn[data-k="right"]'));
+      const sys = [...D().querySelectorAll('#chatLog .msg-sys')].map(x => x.textContent);
+      log('[2] 다시 선택(대가 절반)으로 0이 돼도 채팅 한 줄 + 꼬리표', W().LUNA.state.stats.money === 0 && sys.filter(x => x === S.moneyZero.now).length === 1 && zeroTag() === '바닥/바닥', sys.join(' | '));
+      await sleep(700); pick('right'); await until(() => popupShown() && !!D().querySelector('.pop-body .delta'));
+      const delta = D().querySelector('.pop-body .delta').textContent;
+      log('[2] 이미 0에서 정답 비용: "자금 -15 (통장이 이미 바닥이라 더 빠지지 않아요)", 줄은 한 번만', delta.includes('자금 -15 (' + S.moneyZero.already + ')') && [...D().querySelectorAll('#chatLog .msg-sys')].filter(x => x.textContent === S.moneyZero.now).length === 1, delta); }
+    { await boot({ ep: 1, stats: { money: 10, fame: 20, safety: 70 } });   // 정답 비용 -15, 자금 10
+      await story(); await toChoices();
+      pick('right'); await until(() => popupShown() && !!D().querySelector('.pop-body .delta'));
+      const delta = D().querySelector('.pop-body .delta').textContent;
+      log('[2] 정답 비용도 0에서 멈추면: "자금 -15 (남은 10만 빠지고 통장이 바닥났어요)"', delta.includes('자금 -15 (남은 10만 빠지고 통장이 바닥났어요)') && W().LUNA.state.stats.money === 0, delta); }
+    { await boot({ ep: 1 });                                               // 대조: 자금이 넉넉하면 안내 없음
+      await story(); await toChoices();
+      pick('wrong'); await until(() => popupShown() && pbtns().length === 2);
+      log('[2] 대조: 자금 50에서는 괄호 안내·꼬리표 없음', !D().querySelector('.pop-body .dl-note') && zeroTag() === '/', D().querySelector('.pop-body .delta').textContent); }
+
+    /* ── [3]·[5] 위기 점검 회의: EP1을 다시 생각해 맞힌 뒤 EP2에서 놓치고 그대로 진행 → 신뢰 0 ── */
+    { await boot({ ep: 2, stats: { money: 50, fame: 20, safety: 15 }, badges: ['half', null, null, null, null, null], wrongs: [1] });
+      await story(); await toChoices();
+      pick('wrong'); await until(() => popupShown() && pbtns().length === 2);
+      await press(() => pbtns().find(b => b.textContent.includes('대가를 치르고')));
+      await until(() => active('scr-court'));
+      const list = k => D().querySelector('#scr-court .rv-list[data-kind="' + k + '"]');
+      log('[3] 회의 목록: 다시 생각해 맞힌 저작권은 "남의 권리를 침해할 위험"에 없음(이번 점검에서는 없어요)', !!list('others') && !list('others').textContent.includes('저작권') && list('others').textContent.includes(S.crisis.none), list('others') && list('others').textContent.slice(0, 60));
+      log('[3] 회의 목록: 놓치고 그대로 진행한 EP2(특허)는 "우리 권리" 쪽에', !!list('own') && list('own').querySelectorAll('.rv-item').length === 1 && list('own').querySelector('.rv-item').dataset.ep === '2', list('own') && list('own').textContent.slice(0, 60));
+      log('[3] 회의 목록: 저작권은 "처음엔 놓쳤지만 바로잡은 것"에 따로', !!list('fixed') && list('fixed').textContent.includes('저작권') && txt('scr-court').includes(S.crisis.fixedHead), list('fixed') && list('fixed').textContent.slice(0, 60));
+      log('[5] 회의 화면: 🗂️ 한 번만(큰 아이콘), 제목에는 없음', (txt('scr-court').match(/🗂/g) || []).length === 1 && D().querySelector('#scr-court h2').textContent === '회사 위기 점검 회의', D().querySelector('#scr-court h2').textContent);
+      log('[5] 회의 단추: "🛡️ 신뢰 30으로 EP2 이어서 하기", 초점', txt('courtBtn') === '🛡️ 신뢰 30으로 EP2 이어서 하기' && D().activeElement === E('courtBtn'), txt('courtBtn'));
+      E('courtBtn').click();
+      log('[5] 누르면 그 편의 O/X로 이어짐, 신뢰 30', await until(() => popupShown() && ptitle().includes('새 사례 적용')) && W().LUNA.state.stats.safety === 30 && W().LUNA.state.ep === 2, ptitle()); }
+    { await boot({ ep: 3, stats: { money: 50, fame: 20, safety: 70 }, badges: ['full', 'half', null, null, null, null], wrongs: [2] });   // 바로잡은 편이 없을 때·있을 때의 묶음 표시(회의 화면을 직접 그림)
+      const st = W().LUNA.state;
+      const g = await W().eval("import('/js/ui/ending.js')");
+      g.renderCrisis({ ...st, badges: ['full', 'full', null, null, null, null], wrongs: [3] }, () => {});
+      const court = E('scr-court');
+      log('[3] 바로잡은 편이 없으면 그 묶음은 나오지 않고, 지금 다시 고르는 중인 편(EP3)은 놓친 쪽에', !court.querySelector('.rv-list[data-kind="fixed"]') && court.querySelector('.rv-list[data-kind="own"] .rv-item').dataset.ep === '3' && court.textContent.includes('EP3 이어서 하기'), court.textContent.slice(0, 80)); }
+
+    /* ── [4] 엔딩 문구(상태를 넣고 엔딩 화면을 바로 그림) ── */
+    { await boot({ ep: 5, stats: { money: 30, fame: 50, safety: 40 }, badges: ['none', 'none', 'full', 'none', null, null], wrongs: [1, 2, 4], crisisCount: 1 });
+      const st = W().LUNA.state, lines = () => D().querySelector('#scr-end .end-body').innerHTML.split('<br>'), fame = () => D().querySelector('#scr-end .rp-fame').textContent;
+      const sv = S.endings.survive;
+      st.badges = ['none', 'none', 'full', 'none', 'full', 'none']; st.brokeEver = true; W().LUNA.showEnding('survive'); await sleep(100);
+      log('[4] 놓친 편 4개: "놓치고 그대로 진행한 4개 편에서는"(EP4로 읽히지 않게)', fame().includes('놓치고 그대로 진행한 4개 편에서는 인지도도 잃었다.') && !/4편에서/.test(fame()), fame());
+      log('[4] 통장 바닥 있음: 첫 줄 → "통장이 바닥났던 달도 있었다." → "운영 결과와 별개로…"(맨 끝)', lines().length === 3 && lines()[0] === sv.lead && lines()[1] === sv.debtLine && lines()[2] === sv.tail, lines().join(' / '));
+      st.badges = ['full', 'full', 'none', 'full', 'half', 'full']; st.brokeEver = false; st.crisisCount = 0; W().LUNA.showEnding('survive'); await sleep(100);
+      log('[4] 놓친 편 1개: "놓치고 그대로 진행한 EP3에서는"', fame().includes('놓치고 그대로 진행한 EP3에서는 인지도도 잃었다.'), fame());
+      log('[4] 통장 바닥 없음: 두 줄(첫 줄 → "운영 결과와 별개로…")', lines().length === 2 && lines()[0] === sv.leadNoCrisis && lines()[1] === sv.tail, lines().join(' / '));
+      st.badges = ['full', 'full', 'full', 'full', 'half', 'full']; W().LUNA.showEnding('survive'); await sleep(100);
+      log('[4] 놓친 편 0개: 그 말을 하지 않음, 오류 0', !fame().includes('에서는') && errs() === '', fame() + ' ' + errs()); }
+
+    /* ── [7] 단톡방 인원: 방 이름의 수 = 대표 + 그때 방에 있는 사람 ── */
+    for (const [ep, start, end] of [[3, '(4)', '(4)'], [6, '(4)', '(3)']]) {
+      await boot({ idol: 'luna', ep, badges: [1, 2, 3, 4, 5, 6].map(i => (i < ep ? 'full' : null)) });
+      await story();
+      const banner = txt('notifBanner');
+      E('notifBanner').click(); await until(() => !!D().querySelector('#chatLog .msg'));
+      const first = txt('chatRoom');
+      let whileIn = true;                                               // 외부 인물의 말풍선이 붙는 동안 방 인원이 줄어 있으면 안 된다
+      for (let i = 0; i < 80 && !D().querySelector('#chatChoices .choice-btn'); i++) {
+        const sysN = D().querySelectorAll('#chatLog .msg-sys').length;
+        if (ep === 6 && sysN === 0 && !txt('chatRoom').endsWith('(4)')) whileIn = false;
+        E('chatLog').click(); await sleep(70);
+      }
+      const who = new Set([...D().querySelectorAll('#chatLog .msg .who')].map(x => x.textContent));
+      log(`[7] EP${ep} 방 인원: 시작 ${start}(알림·머리줄) → 끝 ${end}, 말한 사람 ${who.size}명 + 대표`, banner.includes(start) && first.endsWith(start) && txt('chatRoom').endsWith(end) && who.size + 1 === 4 && whileIn, banner.slice(0, 30) + ' / ' + first + ' → ' + txt('chatRoom') + ' / ' + [...who].join('·')); }
+
+    log('콘솔 오류 0(마지막 화면)', errs() === '', errs());
+  } catch (e) { log('예외 발생', false, e.message + ' ' + (e.stack || '').split('\n')[1]); }
+  localStorage.removeItem('luna_save_v1'); localStorage.removeItem('luna_notes_v1');
+  out.textContent += 'PROBE-DONE\n';
+  document.title = 'PROBE-DONE';
+}
+run();
+</script>

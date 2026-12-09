@@ -43,6 +43,14 @@ export function applyDelta(state, delta) {
   };
 }
 
+/* 💰가 0에서 멈출 때 실제로 빠지는 양 — 화면 안내용(2026-12-09 플레이테스트 [2]). 규칙은 그대로(applyDelta의 clamp), 상태를 바꾸지 않는다.
+   반환 {ask: 깎으려던 양, lost: 실제로 빠지는 양, zero: 이 반영으로 💰가 0이 되는가(이미 0인 경우 포함)} */
+export function moneyLoss(state, delta) {
+  const have = state.stats.money, d = delta.money || 0;
+  if (d >= 0) return { ask: 0, lost: 0, zero: false };
+  return { ask: -d, lost: have - clamp(have + d), zero: have + d <= 0 };
+}
+
 /* 스탯 반영 직후에만 호출 (§6.6 판정 시점). 신뢰가 0이면 회사 위기 점검 회의 — 게임은 끝나지 않는다(6편을 끝까지 배운다).
    반환: null | 'crisis' */
 export function checkCrisis(state) {

@@ -89,7 +89,7 @@ console.log('[인지도 밸런스] 오답은 📈를 올리지 않고, 다시 �
   };
   const base = finalFame(0);
   t('편마다: 다시 선택한 판의 최종 📈 < 바로 맞힌 판', [1, 2, 3, 4, 5, 6].every(k => finalFame(k) < base), [1, 2, 3, 4, 5, 6].map(finalFame).join() + ' vs ' + base);
-  t('엔딩 📈 한 줄: 놓친 편이 있으면 그 수를 말함', STRINGS.fameLine(90, 3).includes('3편') && !STRINGS.fameLine(90, 0).includes('편에서'));
+  t('엔딩 📈 한 줄: 놓친 편이 있으면 그 수를 말함', STRINGS.fameLine(90, 3).includes('3개 편') && !STRINGS.fameLine(90, 0).includes('편에서'));
 }
 
 console.log('[통장 바닥] 정산 직전 💰0 → 다음 EP 정답 보상 절반·유니콘 불가 (SPEC §6.1-2, 2026-11-20)');
@@ -233,8 +233,8 @@ console.log('[말투] 캐릭터 톡 — 사람이 하는 말 (2026-11-17, docs/s
     && p.comments.half.every(h => half[h.at].text === h.text) && F.commentsFor(p, 'right').length === p.comments.right.length);
   t('좋아요: 실시간은 오답이 더, 나중엔 오답이 덜(6편 배율)', EPS.every(i => {
     const L = OURLOG.posts[i].likes; return L.live.wrong > L.live.right && L.later.wrong < L.later.right; }));
-  t('좋아요·팔로워: 정수, 📈와 같은 방향', [0, 20, 50, 100].every(f => Number.isInteger(F.followersFor(f)) && Number.isInteger(F.likesFor(p, 'wrong', f, 'live')))
-    && F.followersFor(80) > F.followersFor(20) && F.likesFor(p, 'right', 80, 'later') > F.likesFor(p, 'right', 20, 'later')
+  t('좋아요·팔로워: 정수, 📈와 같은 방향', [0, 20, 50, 100].every(f => Number.isInteger(F.followersFor(1, f)) && Number.isInteger(F.likesFor(p, 'wrong', f, 'live', 1)))
+    && F.followersFor(1, 80) > F.followersFor(1, 20) && F.likesFor(p, 'right', 80, 'later') > F.likesFor(p, 'right', 20, 'later')
     && F.likesFor(p, 'wrong', 50, 'live') > F.likesFor(p, 'right', 50, 'live') && F.likesFor(p, 'wrong', 50, 'later') < F.likesFor(p, 'right', 50, 'later'));
   t('fmtCount: 1,234 / 2.4만 / 8만', F.fmtCount(1234) === '1,234' && F.fmtCount(24000) === '2.4만' && F.fmtCount(80000) === '8만');
   const g = E.newGame(); g.badges = ['full', 'none', 'half', null, null, null];
@@ -498,6 +498,85 @@ console.log('[이어 하기] 정산을 마친 뒤 새로 고치면 다음 EP 처
   const back = R.resumePoint({ phase: 'ep', game: JSON.parse(JSON.stringify(st)) }).state;
   t('정산 뒤 이어 하기 = EP2 처음, EP1 배지·퀴즈 남음', back.ep === 2 && back.badges[0] === 'full' && back.quiz && back.quiz[1] === '2/2' && back.retryUsed === false);
   t('정산 💰+10은 한 번만(이어 한 점수 = 정산 직후 점수)', JSON.stringify(back.stats) === JSON.stringify(after) && after.money === 45, JSON.stringify(back.stats));
+}
+
+console.log('[플레이테스트 2026-12-09] 팔로워 단일 원천·자금 0 안내·회의 목록·엔딩 문구·게시물 시간·방 인원');
+{
+  const F = await import('../js/ourlog-feed.js');
+  const { OURLOG } = await import('../data/ourlog.js');
+  const EN = await import('../js/ui/ending.js');
+  const { deltaLine } = await import('../js/ui/popup.js');
+  const { checkSave } = await import('../js/state.js');
+  const EPS = [1, 2, 3, 4, 5, 6], FAMES = [0, 5, 20, 45, 70, 100];
+  // [1] 내레이션 숫자와 ourlog 프로필이 같은 곳(FOLLOWER_BASE)에서 나온다
+  const narr = [...STRINGS.intro.map(c => ({ ep: 1, text: c.text })), ...EPISODES.flatMap(e => [...e.scenes.map(s => ({ ep: e.id, text: s.text })), { ep: e.id, text: e.intro }])];
+  t('팔로워: 내레이션에 숫자를 직접 적지 않음({팔로워} 토큰만)', narr.every(x => !/팔로워\s*[0-9]/.test(x.text)) && narr.filter(x => x.text.includes('{팔로워}')).map(x => x.ep).join() === '1,3');
+  t('팔로워: 인트로 = 10만, EP3 시작 = 50만(기준값 그대로), 토큰 잔여 없음', F.withFollowers(STRINGS.intro[1].text, 1).includes('팔로워 10만.') && F.withFollowers(EPISODES[2].scenes[0].text, 3).includes('팔로워 50만.')
+    && narr.every(x => !F.withFollowers(x.text, x.ep).includes('{팔로')));
+  t('팔로워: ourlog 프로필은 그 편 기준값 이상·기준값의 115% 이하(📈 0~100 전부)', EPS.every(e => FAMES.every(f => { const v = F.followersFor(e, f); return Number.isInteger(v) && v >= F.followerBase(e) && v <= F.followerBase(e) * 1.15 + 1; })),
+    EPS.map(e => F.fmtCount(F.followersFor(e, 0)) + '~' + F.fmtCount(F.followersFor(e, 100))).join(' '));
+  t('팔로워: 📈가 오르면 늘고 내리면 준다, 다음 편으로 넘어가도 줄지 않는다', EPS.every(e => F.followersFor(e, 60) > F.followersFor(e, 20) && F.followersFor(e, 20) > F.followersFor(e, 5))
+    && [1, 2, 3, 4, 5].every(e => F.followersFor(e, 100) <= F.followersFor(e + 1, 0)));
+  t('팔로워: 모르는 편 번호는 EP1 기준값(오류 없음)', F.followersFor(undefined, 20) === F.followersFor(1, 20) && F.followersFor(9, 20) === F.followersFor(1, 20) && F.followersFor('constructor', 20) === F.followersFor(1, 20));
+  { const st = E.newGame(); st.stats.fame = 40; F.recordPost(st, 1); const a = F.likesFor(OURLOG.posts[1], 'right', F.fameAt(st, 1), 'later', 1);
+    st.ep = 4; st.stats.fame = 95;
+    t('좋아요: 지난 게시물은 편이 지나고 📈가 바뀌어도 그대로(회귀)', F.likesFor(OURLOG.posts[1], 'right', F.fameAt(st, 1), 'later', 1) === a && a < F.followersFor(1, 40)); }
+  // [6] 이번 편 글만 '방금'
+  { const st = E.newGame(); st.ep = 3; st.badges = ['full', 'none', null, null, null, null];
+    t('게시물 시간: EP3 중에는 EP1·EP2 글 모두 편 이름, EP3 글만 방금', !F.isCurrentPost(st, 1) && !F.isCurrentPost(st, 2) && F.isCurrentPost(st, 3) && !F.isCurrentPost(null, 1)); }
+  // [2] 자금이 0에서 멈출 때
+  { const st = E.newGame(); st.stats.money = 15; const d = ep(1).choices.wrong.delta, before = JSON.stringify(st);
+    const m = E.moneyLoss(st, d);
+    t('자금 15에서 -30: 깎으려던 30 중 15만 빠지고 0(상태는 그대로)', d.money === -30 && m.ask === 30 && m.lost === 15 && m.zero === true && JSON.stringify(st) === before, JSON.stringify(m));
+    E.chooseWrongAccept(st, 1, d);
+    t('규칙 그대로: 0에서 멈추고, 정산 직전 0이면 다음 편 보상 절반', st.stats.money === 0 && E.settle(st) === true && st.broke === true && st.stats.money === 10);
+    const z = (money, dm) => { const s = E.newGame(); s.stats.money = money; return E.moneyLoss(s, { money: dm }); };
+    t('moneyLoss: 딱 맞게 0 / 이미 0 / 남음 / 늘어남', JSON.stringify([z(30, -30), z(0, -30), z(50, -30), z(0, 10)])
+      === JSON.stringify([{ ask: 30, lost: 30, zero: true }, { ask: 30, lost: 0, zero: true }, { ask: 30, lost: 30, zero: false }, { ask: 0, lost: 0, zero: false }]));
+    const Z = STRINGS.moneyZero, line = deltaLine(d, Z.short(m.lost));
+    t('오답 알림창 수치 줄: "자금 -30 (남은 15만 빠지고 통장이 바닥나요)"', line.includes('자금 -30</span> <span class="dl-note">(남은 15만 빠지고 통장이 바닥나요)</span>') && deltaLine(d) === deltaLine(d, '') && !deltaLine(d).includes('dl-note'), line);
+    t('정산 문구: 과거형("한때 … 바닥났어요") + 보상 절반 안내', STRINGS.broke.text.includes('이번 달 한때 통장이 바닥났어요') && STRINGS.broke.rule.includes('절반') && typeof Z.now === 'string' && Z.now.includes('바닥') && Z.tag.length > 0); }
+  // [3] 위기 점검 회의 목록 = 놓치고 그대로 진행한 편만, 바로잡은 편은 따로
+  { const st = E.newGame();
+    E.chooseWrongRetry(st, 1, ep(1).choices.wrong.delta);
+    const mid = EN.crisisGroups(st);
+    E.chooseRight(st, 1, ep(1).choices.right.delta); E.settle(st); E.nextEp(st);
+    const after = EN.crisisGroups(st);
+    E.chooseWrongAccept(st, 2, ep(2).choices.wrong.delta); E.settle(st); E.nextEp(st);
+    const later = EN.crisisGroups(st);
+    t('회의 목록: EP1을 다시 생각해 맞히면 "침해할 위험"에서 빠지고 "바로잡은 것"으로', st.badges[0] === 'half' && st.wrongs.includes(1) && after.others.length === 0 && after.own.length === 0 && after.fixed.join() === '1', JSON.stringify(after));
+    t('회의 목록: 놓치고 그대로 진행한 편만 own·others에(EP2 = 특허 = own)', later.own.join() === '2' && later.others.length === 0 && later.fixed.join() === '1', JSON.stringify(later));
+    t('회의 목록: 지금 다시 고르는 중인 편(배지 전)은 놓친 쪽에', mid.others.join() === '1' && mid.fixed.length === 0, JSON.stringify(mid));
+    const old = { badges: ['none', 'half', 'full', null, null, null], wrongs: [1, 2] };   // 옛 저장(새 칸 없음)
+    t('회의 목록: 옛 저장(배지·wrongs만)도 같은 기준', JSON.stringify(EN.crisisGroups(old)) === JSON.stringify({ own: [], others: [1], fixed: [2] })); }
+  // [4] 엔딩 문구
+  t('엔딩 📈 한 줄: 여럿이면 "4개 편에서는"(EP4로 읽히지 않게), 하나면 편 이름', STRINGS.fameLine(50, [1, 2, 5, 6]).includes('놓치고 그대로 진행한 4개 편에서는') && !/4편에서/.test(STRINGS.fameLine(50, [1, 2, 5, 6]))
+    && STRINGS.fameLine(50, [3]).includes('놓치고 그대로 진행한 EP3에서는 인지도도 잃었다.') && !STRINGS.fameLine(50, []).includes('에서는') && STRINGS.fameLine(50, 1).includes('한 편에서는'));
+  t('missedEps: 배지 none인 편 번호', EN.missedEps({ badges: ['none', 'half', 'full', 'none', null, null] }).join() === '1,4');
+  { const s = STRINGS.endings.survive, L = (c, b) => EN.surviveBody(s, c, b).split('\n');
+    t('생존 엔딩 문단: 첫 줄 → 통장 바닥 → "운영 결과와 별개로…"가 맨 끝', JSON.stringify(L(1, true)) === JSON.stringify([s.lead, s.debtLine, s.tail]) && JSON.stringify(L(0, true)) === JSON.stringify([s.leadNoCrisis, s.debtLine, s.tail])
+      && JSON.stringify(L(1, false)) === JSON.stringify([s.lead, s.tail]) && L(0, false).length === 2 && s.tail.startsWith('운영 결과와 별개로') && s.body === s.lead + '\n' + s.tail); }
+  // [5] 회의 화면
+  t('회의 화면: 제목에 🗂️ 없음(큰 아이콘 하나만), 단추에 현재 편 번호', !STRINGS.crisis.title.includes('🗂') && STRINGS.crisis.btn(6) === '🛡️ 신뢰 30으로 EP6 이어서 하기' && STRINGS.crisis.btn(3).includes('EP3') && E.CRISIS_SAFETY === 30);
+  // [7] 단톡방 인원 = 대표 + 그 방에 있는 사람. 나가면 한 명 줄고, 나간 사람은 그 뒤에 말하지 않는다
+  { const count = s => Number((/\((\d+)\)$/.exec(s) || [])[1]);
+    const bad = EPISODES.filter(e => {
+      const speakers = new Set(e.messages.filter(m => !m.sys).map(m => m.who));
+      let n = count(e.roomName), ok = n === speakers.size + 1;
+      const gone = new Set();
+      e.messages.forEach(m => {
+        if (m.sys) { const who = [...speakers].find(w => m.sys.startsWith(w)); if (who && /나갔/.test(m.sys)) { gone.add(who); n--; } if (m.room && count(m.room) !== n) ok = false; }
+        else if (gone.has(m.who)) ok = false;
+      });
+      return !ok;
+    });
+    t('방 인원: 6편 모두 (대표 + 대화에 나오는 사람) = 방 이름의 수, 나가면 -1', bad.length === 0, bad.map(e => 'EP' + e.id).join()); }
+  // 옛 저장(새 칸 없음)을 불러와도 오류 없음
+  { const oldSave = { schemaVersion: 1, phase: 'ep', game: { schemaVersion: 1, idol: 'sol', ep: 3, stats: { money: 0, fame: 30, safety: 40 }, badges: ['half', 'none', null, null, null, null], wrongs: [1, 2], courtCount: 0, retryUsed: false, ending: null } };
+    const g = checkSave(JSON.parse(JSON.stringify(oldSave)));
+    let ok = !!g, out = '';
+    try { out = [F.followersFor(g.game.ep, g.game.stats.fame), JSON.stringify(EN.crisisGroups(g.game)), STRINGS.fameLine(g.game.stats.fame, EN.missedEps(g.game)), F.isCurrentPost(g.game, 2), F.likesFor(OURLOG.posts[1], 'half', F.fameAt(g.game, 1), 'later', 1), JSON.stringify(E.moneyLoss(g.game, { money: -30 }))].join(' | '); } catch (e) { ok = false; out = String(e); }
+    t('옛 구조 저장(postFame·broke·quiz·epStart 없음): 불러오기 통과, 새 계산 전부 오류 없음', ok && g.game.crisisCount === 0 && g.game.postFame === undefined, out); }
 }
 
 console.log('[배포] GitHub Pages에 올라갈 파일 (보안 검토 2026-11-18 A — 테스트 페이지가 같은 오리진에서 게임 저장을 지울 수 있었다)');
