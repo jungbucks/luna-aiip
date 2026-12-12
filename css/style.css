@@ -12,7 +12,8 @@
 [data-theme="dark"]{
   color-scheme:dark;   /* 기본 스크롤바·글 상자도 모드를 따른다(다크에서 흰 스크롤바가 뜨던 것) */
   --wall:radial-gradient(120% 80% at 12% 8%,#6d4bd8 0%,transparent 56%),radial-gradient(90% 70% at 92% 30%,#1aa9cc 0%,transparent 56%),radial-gradient(110% 80% at 50% 108%,#c0468f 0%,transparent 60%),#0b0e22;
-  --out:#06070d; --bezel:#44464f;
+  --out:#090c21; --bezel:#44464f;
+  --sol-light:#813b5c; --luna-light:#32439a; --orbit:#eceaff35;
   --ink:#fff; --dim:rgba(255,255,255,.78);
   --glass:rgba(22,24,54,.54); --glass2:rgba(16,18,42,.7); --solid:rgba(16,18,42,.94); --sheet:rgba(16,18,42,.86);
   --line:rgba(255,255,255,.24); --hi:rgba(255,255,255,.34); --edge:rgba(255,255,255,.14);
@@ -25,7 +26,8 @@
 [data-theme="light"]{
   color-scheme:light;
   --wall:radial-gradient(110% 70% at 8% 0%,#ffd3bd 0%,transparent 60%),radial-gradient(90% 70% at 96% 18%,#bfd0ff 0%,transparent 60%),radial-gradient(120% 80% at 50% 110%,#d2bcff 0%,transparent 62%),#eef0fb;
-  --out:#dcdfea; --bezel:#b9bcc9;
+  --out:#eceaf9; --bezel:#b9bcc9;
+  --sol-light:#ffd6b9; --luna-light:#b8c4ff; --orbit:#ffffff99;
   --ink:#1a1c3a; --dim:rgba(26,28,58,.72);
   --glass:rgba(255,255,255,.52); --glass2:rgba(255,255,255,.8); --solid:rgba(255,255,255,.95); --sheet:rgba(255,255,255,.9);
   --line:rgba(255,255,255,.9); --hi:rgba(255,255,255,.95); --edge:rgba(26,28,58,.13);
@@ -62,6 +64,16 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 
 /* 기기 틀 모드(PC·태블릿): 폭 521px 이상 그리고 높이 600px 이상. 기기 높이 600px에서 모든 화면이 들어가야 한다 */
 @media (min-width:521px) and (min-height:600px){
+  /* 기기 양쪽으로 두 아티스트의 무대 조명과 궤도만 이어진다. */
+  body{background:
+    radial-gradient(ellipse 56% 74% at 12% 36%,var(--sol-light),transparent 96%),
+    radial-gradient(ellipse 60% 85% at 96% 76%,var(--luna-light),transparent 94%),var(--out)}
+  body::before,body::after{content:"";position:fixed;pointer-events:none;z-index:0;
+    width:118vw;height:54vh;transform:rotate(-17deg);border:1px solid var(--orbit);border-radius:50%;
+    background:radial-gradient(circle at 14% 15.4%,var(--hi) 0 4px,transparent 5px),
+      radial-gradient(circle at 86% 84.6%,var(--hi) 0 7px,transparent 8px)}
+  body::after{width:130vw;height:68vh;transform:rotate(-22deg);opacity:.72}
+  .device{z-index:1}
   .device{width:390px;height:clamp(600px,calc(100vh - 24px),844px);border-radius:44px;padding:9px;background:#08080a;
     box-shadow:0 0 0 1.5px var(--bezel),0 30px 60px rgba(0,0,0,.4)}
   :root{--sb:46px}
@@ -85,36 +97,61 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 /* ── 타이틀 = 잠금화면 ── */
 #scr-title{align-items:center;text-align:center;padding:6px 16px 22px}
 .lk-date{margin-top:auto;font-size:15px;font-weight:600;opacity:.92}
-.lk-clock{font-size:64px;font-weight:800;line-height:1.05;letter-spacing:-2px;font-variant-numeric:tabular-nums}
+.lk-clock{font-size:48px;font-weight:800;line-height:1.05;letter-spacing:-2px;font-variant-numeric:tabular-nums}
 .title-duo{display:flex;justify-content:center;flex:0 1 150px;min-height:92px;width:100%;margin:2px 0 -4px}
 .title-duo .idol-svg{height:100%;width:auto;margin:0 -4%}
 .lk-notif{width:100%;border-radius:22px;padding:12px 14px;display:flex;gap:11px;text-align:left;align-items:flex-start;flex-shrink:0}
-.lk-icon{width:38px;height:38px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:19px;background:var(--me)}
+.lk-icon{width:34px;height:34px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:var(--me-ink);background:var(--me)}
 .lk-main{flex:1;min-width:0}
 .lk-app{display:flex;justify-content:space-between;font-size:12.5px;color:var(--dim)}
 .title-logo{font-size:18px;font-weight:800;line-height:1.35}
-.title-sub{color:var(--dim);font-size:13.5px;line-height:1.45;margin-top:1px}
+.lk-quote{display:flex;gap:12px;padding:9px 0;margin:9px 0;border-block:1px solid var(--edge)}
+.lk-quote div{flex:1}
+.lk-quote div+div{padding-left:12px;border-left:1px solid var(--edge)}
+.lk-quote dt{font-size:13px;color:var(--dim);font-weight:600}
+.lk-quote dd{font-size:clamp(18px,5vw,22px);line-height:1.3;font-weight:800;letter-spacing:-.04em}
+.lk-quote div+div dd{color:var(--accent)}
+.title-sub{color:var(--ink);font-size:15px;line-height:1.45}
 .title-btn{width:100%;margin-top:10px;padding:13px;border:none;border-radius:999px;font-size:16.5px;font-weight:800;flex-shrink:0;
   background:var(--cta);color:var(--cta-ink)}
 .title-btn.ghost{margin-top:8px;padding:11px;font-size:16px;font-weight:600;background:var(--glass);border:1.5px solid var(--ink);color:var(--ink)}   /* 2026-11-20: 예전엔 .title-btn의 --cta 바탕이 남아 글자색과 같았다. 완전 투명은 다크 배경화면의 밝은 청록 위에서 2.8:1이라 유리 바탕(본문 글자 4.5:1 보장 토큰)을 깐다 */
 .title-links{display:flex;justify-content:center;flex-wrap:wrap;gap:2px 10px;margin:4px 0 auto;flex-shrink:0}
-.title-reset{background:none;border:none;color:var(--dim);font-size:13px;text-decoration:underline;padding:8px 12px}
+.title-reset{background:none;border:none;color:var(--ink);font-size:14px;text-decoration:underline;padding:8px 12px;min-height:44px}
+@media(max-height:680px){
+  .lk-clock{font-size:36px}
+  .lk-notif{padding:9px 12px}
+  .lk-quote{margin:5px 0;padding:5px 0}
+  .title-btn,.title-btn.ghost{padding:10px;min-height:44px}
+}
+@media(max-width:355px){
+  .lk-icon{display:none}
+}
 
 /* ── 캐릭터 선택 ── */
-#scr-select{align-items:center;text-align:center;padding:24px 18px;gap:8px}
+#scr-select{align-items:center;text-align:center;padding:60px 16px 24px;gap:8px}
 .sel-head{margin-top:auto;font-size:21px;font-weight:800;line-height:1.4}
 .sel-sub{color:var(--dim);font-size:14px;margin-bottom:12px}
 .sel-row{display:flex;gap:14px;width:100%;max-width:400px;justify-content:center;margin-bottom:auto}
-.sel-card{flex:1;background:var(--glass2);border:1px solid var(--line);border-radius:24px;padding:16px 10px 18px;
+.sel-card{flex:1;min-width:0;background:var(--solid);border:1px solid var(--line);border-radius:20px;padding:7px 7px 15px;
   -webkit-backdrop-filter:blur(18px) saturate(170%);backdrop-filter:blur(18px) saturate(170%);
   box-shadow:inset 0 1px 0 var(--hi),0 8px 22px rgba(0,0,0,.16);
   display:flex;flex-direction:column;align-items:center;gap:5px;transition:transform .12s}
-.sel-card:hover{transform:translateY(-4px)}
+.sel-card[data-idol="sol"]{--light:#ffdbac;--shade:#e49380;--halo:#fff1ad;transform:rotate(-2deg)}
+.sel-card[data-idol="luna"]{--light:#d6daff;--shade:#8687dc;--halo:#f6f2ff;transform:rotate(2deg)}
+@media(hover:hover){.sel-card[data-idol]:hover{transform:translateY(-6px)}}
 .sel-card:active{transform:scale(.97)}
 .sel-back{position:absolute;top:calc(var(--sb) + 6px);left:6px;text-decoration:none;font-weight:600;font-size:14px}   /* 제목 화면으로(2026-11-24) */
 .sel-card b{font-size:17px;font-weight:800}
 .sel-card i{font-style:normal;font-size:12.5px;color:var(--dim)}
-.sel-svg{width:110px}
+.sel-svg{width:100%;aspect-ratio:4/5;position:relative;border-radius:14px;overflow:hidden;
+  display:flex;align-items:end;justify-content:center;margin-bottom:6px;
+  background:linear-gradient(150deg,var(--light),var(--shade))}
+.sel-svg::before{content:"";position:absolute;top:8%;width:78%;aspect-ratio:1;
+  border-radius:50%;background:var(--halo);box-shadow:0 0 26px var(--halo)}
+.sel-card[data-idol="luna"] .sel-svg::before{background:transparent;box-shadow:inset -15px -9px var(--halo);transform:rotate(22deg)}
+.sel-svg::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(125deg,transparent 26%,#fff4 29%,transparent 32%,#fff3 33%,transparent 34%,transparent 70%,#fff3)}
+.sel-svg .idol-svg{width:122%;flex:none;position:relative;animation:none}
 
 /* ── 인트로(스토리 카드와 같은 문법: 아이돌 위, 유리 카드 아래) ── */
 #scr-intro{padding:0}

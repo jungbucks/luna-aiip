@@ -93,6 +93,7 @@ function boot() {
     $('btnNew').focus({ preventScroll: true });
   };
   const saved = store.load();
+  if (!hasRecords()) $('btnNew').textContent = '아이돌 고르기';
   $('btnContinue').style.display = saved ? '' : 'none';
   $('btnContinue').onclick = () => {   // 진행 중이면 EP 시작 상태에서 다시(점수 두 번 방지), 끝난 판이면 그 엔딩·리포트 그대로
     const p = resume.resumePoint(saved);
