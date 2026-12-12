@@ -1,3 +1,4 @@
+import { rightIcon } from './icons.js';
 /* notebook.js — 권리 수첩 앱 + 산출물 "나의 권리 수첩" (v0.6).
    · 보기: 선택을 마친 EP의 배지·개념 한 줄·내가 적은 글. 진행 중인 EP의 힌트는 보여 주지 않는다.
    · 적기: EP의 O/X 퀴즈 뒤 저절로 열려 알게 된 것을 적는다(5자 이상, 건너뛰기 없음). 평소에는 [고치기]로.
@@ -53,7 +54,7 @@ function cardHTML(e, i, state) {
   const S = STRINGS.ui.notes, badge = state ? state.badges[i] : null;
   if (writing && writing.epId === e.id) {
     return `<div class="note-card" data-ep="${e.id}" data-state="write">
-      <b class="note-h">${e.rightEmoji} ${esc(e.right)}</b>
+      <b class="note-h">${rightIcon(e)} ${esc(e.right)}</b>
       <label class="note-prompt" for="noteInput">${esc(e.notePrompt || S.prompt)}</label>
       <textarea id="noteInput" rows="4" maxlength="${MAX_LEN}" placeholder="${esc(S.placeholder)}">${escPlain(getNote(e.id))}</textarea>
       <div class="note-meta"><span id="noteNeed">${esc(S.need(MIN_LEN))}</span><span id="noteCount"></span></div>
@@ -62,12 +63,12 @@ function cardHTML(e, i, state) {
   }
   if (badge == null) {       // 아직 선택을 마치지 않은 EP
     return `<div class="note-card" data-ep="${e.id}" data-state="locked">
-      <b class="note-h">${e.rightEmoji} ${esc(e.right)}</b><p class="note-lock">${esc(S.locked(e.id))}</p></div>`;
+      <b class="note-h">${rightIcon(e)} ${esc(e.right)}</b><p class="note-lock">${esc(S.locked(e.id))}</p></div>`;
   }
   const note = getNote(e.id);
   const mustWrite = !!(writing && writing.done);   // 필수 적기 중에는 다른 카드를 고칠 수 없다 — 고치기가 필수 진행을 덮어 갇히던 것(2026-11-17 검토)
   return `<div class="note-card" data-ep="${e.id}" data-state="open">
-    <b class="note-h">${e.rightEmoji} ${esc(e.right)} <span class="note-badge ${badgeCls(badge)}">${esc(badgeLabel(badge))}</span></b>
+    <b class="note-h">${rightIcon(e)} ${esc(e.right)} <span class="note-badge ${badgeCls(badge)}">${esc(badgeLabel(badge))}</span></b>
     <p class="note-hint">${esc(e.concept)}</p>
     ${note ? `<div class="note-mine"><span class="note-mine-l">${esc(S.mine)}</span><p>${escPlain(note)}</p></div>` : ''}
     ${mustWrite ? '' : `<button type="button" class="note-edit" data-ep="${e.id}">${esc(note ? S.edit : S.save)}</button>`}

@@ -93,9 +93,9 @@ window.__errs=[];addEventListener('error',function(e){__errs.push(e.message)});a
       <div class="statbar home-widget glass">
         <div id="epHead"></div>
         <div class="stat-nums">
-          <span>💰<i class="st-l">자금</i> <span id="stMoney">50</span></span>
-          <span>📈<i class="st-l">인지도</i> <span id="stFame">20</span></span>
-          <span class="safety">🛡️<i class="st-l">신뢰</i> <span id="stSafety">70</span></span>
+          <span><span data-stat-icon="💰"></span><i class="st-l">자금</i> <span id="stMoney">50</span></span>
+          <span><span data-stat-icon="📈"></span><i class="st-l">인지도</i> <span id="stFame">20</span></span>
+          <span class="safety"><span data-stat-icon="🛡️"></span><i class="st-l">신뢰</i> <span id="stSafety">70</span></span>
         </div>
         <div id="badgeRow"></div>
         <p class="stat-help" id="statHelp"></p>
@@ -130,7 +130,7 @@ window.__errs=[];addEventListener('error',function(e){__errs.push(e.message)});a
     <!-- 메신저 앱 -->
     <div id="phoneWrap" class="applayer">
       <div class="app-head"><button type="button" class="app-back" id="msgBack">‹</button><div class="chat-ava" id="chatAva"></div><span id="chatRoom"></span></div>
-      <div class="stat-pill">💰<i class="st-l">자금</i> <span class="js-stat" data-k="money"></span> · 📈<i class="st-l">인지도</i> <span class="js-stat" data-k="fame"></span> · 🛡️<i class="st-l">신뢰</i> <span class="js-stat" data-k="safety"></span></div>
+      <div class="stat-pill"><span data-stat-icon="💰"></span><i class="st-l">자금</i> <span class="js-stat" data-k="money"></span> · <span data-stat-icon="📈"></span><i class="st-l">인지도</i> <span class="js-stat" data-k="fame"></span> · <span data-stat-icon="🛡️"></span><i class="st-l">신뢰</i> <span class="js-stat" data-k="safety"></span></div>
       <div id="chatLog"></div>
       <div id="chatChoices"></div>
       <div class="composer" id="composer"><span id="chatTapHint"></span><span class="send" aria-hidden="true">↑</span></div>

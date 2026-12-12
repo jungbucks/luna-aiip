@@ -18,10 +18,19 @@ try {
       if (url.origin !== 'http://localhost' || !file.startsWith(root) || !fs.statSync(file, { throwIfNoEntry: false })?.isFile()) return route.abort();
       return route.fulfill({ path: file });
     });
+    await page.addInitScript(()=>{
+      window.tones=[];
+      const start=OscillatorNode.prototype.start;
+      OscillatorNode.prototype.start=function(...args){
+        window.tones.push([Math.round(this.frequency.value),this.context.state]);
+        return start.apply(this,args);
+      };
+    });
     await page.goto('http://localhost/index.html');
     await page.click('#btnNew');
     await page.click('.sel-card[data-idol="sol"]');
     await page.waitForSelector('#introCard');
+    assert.equal(await page.locator('.intro-emoji svg').count(), 1);
     const gap = await page.evaluate(async () => {
       const el = id => document.getElementById(id);
       for (let i = 0; i < 6 && el('introCard').offsetWidth; i++) el('introCard').click();
@@ -39,6 +48,24 @@ try {
       return Math.min(...gaps);
     });
     assert.ok(gap >= -1, width + 'px: ' + gap);
+    assert.equal(await page.locator('#badgeRow svg').count(), 6);
+    for (const selector of ['.stat-nums', '.stat-pill']) {
+      assert.equal(await page.locator(selector + ' svg').count(), 3);
+    }
+    assert.ok(await page.locator('.statbar').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    assert.deepEqual(await page.evaluate(()=>window.tones),[[784,'running'],[1047,'running']]);
+    await page.evaluate(async()=>{
+      const feed=await import('./js/ui/ourlog.js');
+      feed.offer({ep:1,badges:['full'],stats:{fame:20}}, {onDone(){}});
+    });
+    assert.deepEqual(await page.evaluate(()=>window.tones.slice(2)),[[659,'running'],[831,'running'],[988,'running']]);
+    await page.click('#olSkip');
+    await page.evaluate(async()=>{(await import('./js/ui/settings.js')).openSettings();});
+    await page.click('#setSound');
+    await page.evaluate(async()=>{(await import('./js/ui/phone.js')).chime('ourlog');});
+    assert.equal(await page.evaluate(()=>window.tones.length),5);
+    await page.reload();
+    assert.equal(await page.evaluate(async()=>(await import('./js/ui/phone.js')).soundEnabled()),false);
     console.log(width, 'PASS', gap);
     await page.close();
   }

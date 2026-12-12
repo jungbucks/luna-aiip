@@ -8,7 +8,7 @@ import { OURLOG, ART_READY } from '../../data/ourlog.js';
 import { feedOf, commentsFor, imageKey, captionFor, followersFor, likesFor, fmtCount, variantOf, recordPost, fameAt, isCurrentPost } from '../ourlog-feed.js';
 import { esc } from './chat.js';
 import { idolSVG, getIdol, IDOLS } from './character.js';
-import { openApp, isOpen, onceClosed } from './phone.js';
+import { openApp, isOpen, onceClosed, chime } from './phone.js';
 
 const $ = id => document.getElementById(id);
 let getState = () => null;
@@ -252,6 +252,7 @@ export function offer(state, { onDone }) {
   open.disabled = skip.disabled = false;
   noticeOpen = true;
   $('olNotice').hidden = false;
+  chime('ourlog');
   setNoticeInert(true);
   open.focus({ preventScroll: true });
 }

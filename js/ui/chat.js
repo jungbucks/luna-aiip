@@ -1,3 +1,4 @@
+import { withIcons } from './icons.js';
 /* chat.js — 메신저 대화 렌더 (SPEC §7-3, v0.6 루나폰).
    메신저가 열리면 채팅이 자동 재생된다 — 타이핑 "···" 500ms → 대사 확정 → 700ms 뒤 다음 메시지 자동. 탭 = 빨리 감기.
    v0.6: 한국 단톡방 문법(이름·프로필이 위, 이어 말하면 생략, 묶음 끝에 시각, 맨 위 날짜 칩) + 항상 남는 입력창 + 내 답장 말풍선.
@@ -155,5 +156,5 @@ export function num(v) {
 /* 리포트·수첩·산출물 공통 점수 한 줄 */
 export function statsLine(s) {
   const st = s || {};
-  return `💰 자금 ${num(st.money)} · 📈 인지도 ${num(st.fame)} · 🛡️ 신뢰 ${num(st.safety)}`;   // 이름표는 홈 카드와 같게(2026-11-24)
+  return withIcons(`💰 자금 ${num(st.money)} · 📈 인지도 ${num(st.fame)} · 🛡️ 신뢰 ${num(st.safety)}`);   // 이름표는 홈 카드와 같게(2026-11-24)
 }

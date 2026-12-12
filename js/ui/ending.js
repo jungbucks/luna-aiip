@@ -1,3 +1,4 @@
+import { rightIcon } from './icons.js';
 /* ending.js — 회사 위기 점검 회의·엔딩·최종 리포트 (SPEC §6.6~6.8, 2026-11-20 개편).
    위기 점검 회의는 법원 판결이 아니다: 놓친 결정을 '우리 권리의 확보·관리 문제'(kind 'own')와 '타인 권리 침해 위험'(kind 'others')으로 나눠 본다.
    엔딩은 회사 운영 결과(엔딩 이름·점수·위기 횟수)와 학습 결과(처음 판단 / 새 사례 적용)를 따로 보여 준다. */
@@ -20,7 +21,7 @@ export function crisisGroups(state) {
 }
 
 const crisisItems = (ids, cls = '') => ids.map(id => EPISODES[id - 1]).map(e =>
-  `<div class="rv-item${cls}" data-ep="${e.id}"><b>${e.rightEmoji} ${esc(e.right)}</b> — ${esc(e.choices.wrong.popup.lesson)}</div>`).join('');
+  `<div class="rv-item${cls}" data-ep="${e.id}"><b>${rightIcon(e)} ${esc(e.right)}</b> — ${esc(e.choices.wrong.popup.lesson)}</div>`).join('');
 
 /* 놓친 결정 목록(kind별). 비어 있으면 '이번에는 없어요' */
 const missedList = ids => (ids.length ? crisisItems(ids) : `<p class="rv-clean">${esc(STRINGS.crisis.none)}</p>`);
@@ -54,7 +55,7 @@ function learnCards(state) {
     const firstTxt = r.firstLabel[first] || r.firstLabel.none0;
     const learnTxt = r.learnLabel[learn] || r.learnLabel.none0;
     const cls = learn === 'confirmed' ? 'l-ok' : learn === 'partial' ? 'l-part' : learn === 'review' ? 'l-review' : 'l-none';
-    return `<div class="rp-badge ${cls}" data-ep="${e.id}"><span>${e.rightEmoji}</span><b>${esc(e.right)}</b>
+    return `<div class="rp-badge ${cls}" data-ep="${e.id}"><span>${rightIcon(e)}</span><b>${esc(e.right)}</b>
       <i>${esc(r.firstHead)}: ${esc(firstTxt)}</i><i class="rp-learn">${esc(r.learnHead)}: ${esc(learnTxt)}</i></div>`;
   }).join('');
 }
@@ -65,10 +66,10 @@ function learnReview(state) {
   const recovered = EPISODES.filter(e => state.wrongs.includes(e.id) && learnAt(state, e.id) === 'confirmed');
   const parts = [];
   if (rev.length) parts.push(EPISODES.filter(e => rev.includes(e.id))
-    .map(e => `<div class="rv-item"><b>${e.rightEmoji} ${esc(e.right)}</b> — ${esc(e.concept)}</div>`).join(''));
+    .map(e => `<div class="rv-item"><b>${rightIcon(e)} ${esc(e.right)}</b> — ${esc(e.concept)}</div>`).join(''));
   else if (EPISODES.every(e => learnAt(state, e.id) === 'confirmed')) parts.push(`<p class="rv-clean">${esc(r.cleanReview)}</p>`);   // 여섯 편 모두 확인했을 때만(기록 없는 편이 있으면 말하지 않음)
   if (recovered.length) parts.push(`<p class="rv-sub">${esc(r.recoveredHead)}</p>` + recovered
-    .map(e => `<div class="rv-item rv-ok"><b>${e.rightEmoji} ${esc(e.right)}</b> — ${esc(r.recoveredLine)}</div>`).join(''));
+    .map(e => `<div class="rv-item rv-ok"><b>${rightIcon(e)} ${esc(e.right)}</b> — ${esc(r.recoveredLine)}</div>`).join(''));
   return parts.join('');
 }
 

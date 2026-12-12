@@ -128,8 +128,7 @@ async function run() {
     { await boot({ ep: 1, stats: { money: 15, fame: 20, safety: 70 } });   // 다시 선택(절반 -15 → 딱 0) → 정답(이미 0)
       await story(); await toChoices();
       pick('wrong'); await until(() => popupShown() && pbtns().length === 2);
-      D().querySelector('.cost-preview summary').click();
-      log('재선택 비용 미리보기는 자금 0을 예측하고 실제 자금은 유지', D().querySelector('.cost-preview p').innerText.includes('자금 0') && W().LUNA.state.stats.money === 15);
+      log('비교 문단 없이 두 선택 표시', !D().querySelector('.pop-body details') && pbtns().some(b=>b.textContent.includes('대가 절반')) && W().LUNA.state.stats.money === 15);
       await press(() => pbtns().find(b => b.textContent.includes('다시 선택')));
       await until(() => !popupShown() && !!D().querySelector('#chatChoices .choice-btn[data-k="right"]'));
       const sys = [...D().querySelectorAll('#chatLog .msg-sys')].map(x => x.textContent);
@@ -151,7 +150,7 @@ async function run() {
     { await boot({ ep: 2, stats: { money: 50, fame: 20, safety: 15 }, badges: ['half', null, null, null, null, null], wrongs: [1] });
       await story(); await toChoices();
       pick('wrong'); await until(() => popupShown() && pbtns().length === 2);
-      log('위기 점검 전후 신뢰를 보여 주고 선택 전 상태 유지', D().querySelector('.cost-preview p:last-child').textContent.includes('신뢰 0 → 위기 점검 후 30') && W().LUNA.state.stats.safety === 15);
+      log('선택을 확정하기 전 신뢰 유지', W().LUNA.state.stats.safety === 15);
       await press(() => pbtns().find(b => b.textContent.includes('대가를 치르고')));
       await until(() => active('scr-court'));
       const list = k => D().querySelector('#scr-court .rv-list[data-kind="' + k + '"]');

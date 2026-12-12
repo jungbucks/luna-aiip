@@ -1,3 +1,4 @@
+import { withIcons } from './icons.js';
 /* popup.js — 결과·힌트 팝업 오버레이. 델타 표시는 데이터에서 자동 생성(문구 중복 금지). */
 import { esc } from './chat.js';
 import { idolSVG, getIdol, getExpression } from './character.js';
@@ -6,7 +7,7 @@ import { idolSVG, getIdol, getExpression } from './character.js';
 /* moneyNote: 자금이 0에서 멈출 때 자금 수치 바로 뒤 괄호 안내(2026-12-09) — 글자 그대로 넣으므로 여기서 esc */
 export function deltaLine(delta, moneyNote = '') {
   // 이름표(자금·인지도·신뢰)를 홈 카드와 같게 붙인다(2026-11-24 플레이테스트 [8])
-  const part = (emoji, name, v) => (v ? `<span class="dl ${v > 0 ? 'up' : 'down'}">${emoji} ${name} ${v > 0 ? '+' : ''}${v}</span>` : '');
+  const part = (emoji, name, v) => (v ? `<span class="dl ${v > 0 ? 'up' : 'down'}">${withIcons(emoji)} ${name} ${v > 0 ? '+' : ''}${v}</span>` : '');
   const money = part('💰', '자금', delta.money);
   return [money && moneyNote ? money + ` <span class="dl-note">(${esc(moneyNote)})</span>` : money, part('📈', '인지도', delta.fame), part('🛡️', '신뢰', delta.safety)].filter(Boolean).join('  ');
 }
@@ -33,7 +34,7 @@ export function showPopup(opts) {
   if (!keysOn) { document.addEventListener('keydown', onKey); keysOn = true; }
   const ov = document.getElementById('popup');
   ov.querySelector('.pop-face').innerHTML = opts.face ? idolSVG(getIdol(), getExpression()) : '';
-  ov.querySelector('.pop-title').innerHTML = esc(opts.title);
+  ov.querySelector('.pop-title').innerHTML = withIcons(esc(opts.title));
   ov.querySelector('.pop-title').className = 'pop-title' + (opts.titleCls ? ' ' + opts.titleCls : '');
   ov.querySelector('.pop-body').innerHTML = opts.html;   // 호출측에서 esc 처리된 조각만 전달
   const btns = ov.querySelector('.pop-btns');

@@ -2,7 +2,7 @@
 import { STRINGS } from '../../data/strings.js';
 import { esc } from './chat.js';
 import { showPopup } from './popup.js';
-import { openApp } from './phone.js';
+import { openApp, setSound, soundEnabled, chime } from './phone.js';
 import { getThemePref, setThemePref } from './theme.js';
 
 const $ = id => document.getElementById(id);
@@ -18,12 +18,21 @@ function render() {
       <div class="seg" role="group" aria-labelledby="setModeLabel">${seg}</div>
     </div>
     <div class="set-group">
+      <button type="button" class="set-row" id="setSound" aria-pressed="${soundEnabled()}">알림 소리 · ${soundEnabled()?'켜짐':'꺼짐'}</button>
+    </div>
+    <div class="set-group">
       <button type="button" class="set-row danger" id="setReset">${esc(S.reset)}</button>
     </div>
     <p class="set-ver">${esc(S.version)}</p>`;
   $('settingsBody').querySelectorAll('[data-theme-pref]').forEach(b => {
     b.onclick = () => { setThemePref(b.dataset.themePref); render(); $('settingsBody').querySelector(`[data-theme-pref="${b.dataset.themePref}"]`).focus(); };
   });
+  $('setSound').onclick = () => {
+    setSound(!soundEnabled());
+    render();
+    $('setSound').focus();
+    if (soundEnabled()) chime('messenger');
+  };
   $('setReset').onclick = () => showPopup({
     title: S.reset,
     html: `<p>${esc(S.resetAsk)}</p>`,

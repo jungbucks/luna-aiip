@@ -1,5 +1,6 @@
 /* main.js — 화면 전환·게임 루프 오케스트레이터.
    규칙 계산은 전부 engine.js에 위임 — 이 파일에 수치·판정 로직을 쓰지 말 것. */
+import { sceneIcon, rightIcon } from './ui/icons.js';
 import * as engine from './engine.js';
 import * as store from './state.js';
 import { EPISODES } from '../data/episodes.js';
@@ -21,6 +22,10 @@ import { clearNotes, loadNotes } from './notes.js';
 import { withFollowers } from './ourlog-feed.js';
 
 let G = null;
+document.querySelectorAll('[data-stat-icon]').forEach(el => {
+  el.innerHTML = sceneIcon(el.dataset.statIcon);
+});
+
 const $ = id => document.getElementById(id);
 const ep = () => EPISODES[G.ep - 1];
 
@@ -79,7 +84,7 @@ function updateStatbar() {
     $('badgeRow').innerHTML = EPISODES.map((e, i) => {
       const b = G.badges[i];
       const cls = b === 'full' ? 'bd-full' : b === 'half' ? 'bd-half' : 'bd-off';
-      return `<span class="bd ${cls}" title="${esc(e.right)}">${e.rightEmoji}</span>`;
+      return `<span class="bd ${cls}" title="${esc(e.right)}">${rightIcon(e)}</span>`;
     }).join('');
     if (!REDUCED) G.badges.forEach((b, i) => {        // 새로 획득한 배지는 팝!
       if (b && b !== 'none' && b !== prev[i]) $('badgeRow').children[i].classList.add('bd-pop');
@@ -181,7 +186,7 @@ function pickIdol(key) {
 function intro(i) {
   if (i >= STRINGS.intro.length) { store.save(G, 'ep'); enterEp(); return; }
   const c = STRINGS.intro[i];
-  $('introCard').innerHTML = `<div class="intro-emoji">${c.emoji}</div><p>${esc(withFollowers(c.text, 1)).replace(/\n/g, '<br>')}</p>
+  $('introCard').innerHTML = `<div class="intro-emoji">${sceneIcon(c.emoji)}</div><p>${esc(withFollowers(c.text, 1)).replace(/\n/g, '<br>')}</p>
     <button type="button" class="tap-hint" id="introNext">눌러서 계속 (${i + 1}/${STRINGS.intro.length})</button>`;
   $('introCard').onclick = () => intro(i + 1);   // 카드 어디를 눌러도, 단추를 Enter·Space로 눌러도 click 한 번 = 한 장면(keydown은 따로 받지 않는다)
   show('scr-intro');
@@ -198,7 +203,7 @@ function enterEp() {
   resume.markEpStart(G); store.save(G, 'ep');   // 이어 하기 시작점(2026-11-14 — 선택·퀴즈·정산 중 새로 고침해도 점수가 두 번 들어가지 않게)
   updateStatbar();
   autoExpression(G);
-  $('epHead').textContent = T(`EP${G.ep} 「${ep().title}」 — ${ep().rightEmoji} ${ep().right}`);
+  $('epHead').innerHTML = esc(T(`EP${G.ep} 「${ep().title}」 — `)) + rightIcon(ep()) + ' ' + esc(ep().right);
   $('statHelp').textContent = G.ep === 1 ? STRINGS.statHelp : '';   // 점수 이름표의 뜻은 첫 편에서 한 번(2026-11-20)
   show('scr-ep');
   sceneIdx = 0;
@@ -217,7 +222,7 @@ function renderScene() {
   const s = scenes[sceneIdx];
   const stage = $('storyStage');
   stage.classList.remove('on'); void stage.offsetWidth; stage.classList.add('on');
-  $('storyEmoji').textContent = s.emoji;
+  $('storyEmoji').innerHTML = sceneIcon(s.emoji);
   $('storyText').innerHTML = esc(withFollowers(s.text, G.ep)).replace(/\n/g, '<br>');   // {팔로워} = 그 편 기준값(ourlog 프로필과 같은 원천)
   $('storyIdx').textContent = (sceneIdx + 1) + '/' + scenes.length;
   $('storyNext').setAttribute('aria-label', '눌러서 계속 (' + (sceneIdx + 1) + '/' + scenes.length + ')');   // 읽어 주기 이름이 '()'로 비던 것(2026-11-20)
@@ -293,13 +298,6 @@ function warnZero(m) { if (m.zero && m.lost > 0) sysLine(STRINGS.moneyZero.now);
 
 function showWrongPopup() {
   const w = ep().choices.wrong;
-  function forecast(delta) {
-    const preview = { stats: { ...G.stats } };
-    engine.applyDelta(preview, delta);
-    const { money, fame, safety } = preview.stats;
-    const crisis = engine.checkCrisis(preview);
-    return `자금 ${money} · 인지도 ${fame} · 신뢰 ${safety}${crisis ? ' → 위기 점검 후 ' + preview.stats.safety : ''}`;
-  }
   setExpression('shock');
   const buttons = [];
   if (!G.retryUsed) buttons.push({ label: '다시 선택하기 (대가 절반)', cls: 'ghost', cb: retryFlow });
@@ -308,10 +306,7 @@ function showWrongPopup() {
     title: w.popup.title,
     html: `<p class="analogy">${esc(w.popup.analogy)}</p>
       <p class="delta">${deltaLine(w.delta, zeroNote(engine.moneyLoss(G, w.delta), false))}</p>
-      <p class="lesson">📚 배운 것: ${esc(w.popup.lesson)}</p>
-      ${G.retryUsed ? '' : `<details class="cost-preview"><summary>두 선택의 대가 비교하기</summary>
-        <p><strong>다시 선택하기 직전</strong><br>${forecast(engine.halfDelta(w.delta))}</p>
-        <p><strong>그대로 진행할 때</strong><br>${forecast(w.delta)}</p></details>`}`,
+      <p class="lesson">📚 배운 것: ${esc(w.popup.lesson)}</p>`,
     buttons, face: true,
   });
 }
@@ -367,7 +362,7 @@ function quizThen(next) {
   let correctN = 0;
   const ask = i => showPopup({
     title: S.title + ' ' + (i + 1) + '/' + items.length,
-    html: `<p class="quiz-tag">${E.rightEmoji} ${esc(E.right)}</p><p class="quiz-q">${esc(items[i].q)}</p>`,
+    html: `<p class="quiz-tag">${rightIcon(E)} ${esc(E.right)}</p><p class="quiz-q">${esc(items[i].q)}</p>`,
     buttons: [{ label: S.o, cb: () => answer(i, true) }, { label: S.x, cb: () => answer(i, false) }],
     guardMs: QUIZ_GUARD_MS,
   });
@@ -397,7 +392,7 @@ function monthlyReport() {
     : G.crisisCount === 1 ? '위기 점검을 한 번 더 받으면 위기 엔딩이에요. 신뢰가 0이 되지 않게 지켜 보세요.'
     : G.broke ? '다음 편에는 인지도와 신뢰 보상이 절반이에요. 정산 전까지 자금을 남겨 보세요.'
     : '신뢰가 0이 되면 위기 점검 회의가 열려요.';
-  return `<details class="cost-preview monthly-report"><summary>EP${G.ep} 경영 성적표 · 위기 점검 ${G.crisisCount || 0}회</summary>
+  return `<details class="monthly-report"><summary>EP${G.ep} 경영 성적표 · 위기 점검 ${G.crisisCount || 0}회</summary>
     <dl>${rows}</dl><p>${risk}</p></details>`;
 }
 function bridge() {

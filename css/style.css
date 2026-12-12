@@ -166,10 +166,10 @@ button.tap-hint{display:block;background:none;border:0;padding:2px 0;font-weight
 /* ── 점수(위젯) ── */
 .statbar{margin:6px 14px 0;border-radius:20px;padding:9px 13px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0}
 .stat-nums{display:flex;gap:11px;font-weight:800;font-size:15px;white-space:nowrap;font-variant-numeric:tabular-nums}
-.stat-nums .safety{color:var(--gold)}
+
 #badgeRow{display:flex;gap:4px}
 .bd{width:26px;height:26px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;border:1px solid var(--edge);background:var(--chip)}
-.bd-off{opacity:.34;filter:grayscale(1)}
+.bd-off{opacity:.52;filter:grayscale(1)}
 .bd-full{border-color:var(--gold)}
 .bd-half{border-color:var(--gold);opacity:.7;border-style:dashed}
 .bd-pop{animation:bdPop .7s cubic-bezier(.22,1,.36,1)}
@@ -222,10 +222,8 @@ button.tap-hint{display:block;background:none;border:0;padding:2px 0;font-weight
 .pop-face .idol-svg{display:block;width:92px;margin:-4px auto 4px;animation:none}
 .pop-title{font-size:18px;font-weight:800;line-height:1.45;margin-bottom:10px;text-align:center}
 .pop-body p{margin-bottom:10px;font-size:15.5px}
-.cost-preview{background:var(--chip);border:1px solid var(--edge);border-radius:14px;padding:0 12px;font-variant-numeric:tabular-nums}
-.cost-preview summary{cursor:pointer;min-height:44px;padding:11px 0;font-weight:700}
-.cost-preview p+p{border-top:1px solid var(--edge);padding-top:10px}
-.monthly-report{margin-bottom:12px}
+.monthly-report{background:var(--chip);border:1px solid var(--edge);border-radius:14px;padding:0 12px;font-variant-numeric:tabular-nums;margin-bottom:12px}
+.monthly-report summary{cursor:pointer;min-height:44px;padding:11px 0;font-weight:700}
 .monthly-report dl{margin:0 0 10px}
 .monthly-report dl div{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-top:1px solid var(--edge)}
 .monthly-report dd{margin:0;font-weight:700}
@@ -303,3 +301,15 @@ button.tap-hint{display:block;background:none;border:0;padding:2px 0;font-weight
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
 }
+
+/* 장면 아이콘과 운영 수치 */
+.kubai-line{width:1.12em;height:1.12em;vertical-align:-.18em;color:var(--accent);--kl-light:color-mix(in srgb,currentColor 62%,#f58aca)}
+.intro-emoji .kubai-line,.story-emoji .kubai-line{display:block;width:32px;height:32px}
+.kubai-icon-banknote{color:#ffcf72;--kl-light:#e79a49}
+[data-theme="light"] .kubai-icon-banknote{color:#955108;--kl-light:#bb7315}
+
+.stat-nums .kubai-icon-shield-check,.stat-pill .kubai-icon-shield-check{color:#66dec5;--kl-light:#4ebfa8}
+[data-theme="light"] :is(.stat-nums,.stat-pill) .kubai-icon-shield-check{color:#086855;--kl-light:#168775}
+.dl .kubai-line{color:inherit;--kl-light:currentColor}
+
+.bd-full .kubai-line,.bd-half .kubai-line{color:var(--gold);--kl-light:currentColor}

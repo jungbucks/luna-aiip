@@ -3,6 +3,50 @@
 import { STRINGS } from '../../data/strings.js';
 
 const $ = id => document.getElementById(id);
+// 스피커 권한이나 저장소가 없어도 화면 알림은 계속 표시한다.
+const soundKey = 'luna.notificationSound';
+let sound = true, audio;
+try { sound = localStorage.getItem(soundKey) !== 'off'; } catch {}
+export const soundEnabled = () => sound;
+function unlockSound() {
+  if (!sound || audio?.state === 'running') return;
+  try {
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) return;
+    if (!audio || audio.state === 'closed') audio = new Audio();
+    if (audio.state !== 'running') audio.resume().catch(() => {});
+  } catch {}
+}
+export function setSound(on) {
+  sound = on;
+  try { localStorage.setItem(soundKey, on ? 'on' : 'off'); } catch {}
+  if (on) unlockSound();
+}
+export function chime(app) {
+  if (!sound || document.hidden || !audio) return;
+  const ctx = audio;
+  const play = () => {
+    if (!sound || document.hidden || ctx.state !== 'running') return;
+    const notes = app === 'ourlog' ? [659.25, 830.61, 987.77] : [783.99, 1046.5];
+    const now = ctx.currentTime;
+    notes.forEach((hz, i) => {
+      const osc = ctx.createOscillator(), gain = ctx.createGain();
+      const at = now + i * (app === 'ourlog' ? .085 : .12);
+      osc.frequency.value = hz;
+      gain.gain.setValueAtTime(0, at);
+      gain.gain.linearRampToValueAtTime(.075, at + .009);
+      gain.gain.exponentialRampToValueAtTime(.0001, at + .22);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(at);
+      osc.stop(at + .23);
+    });
+  };
+  if (ctx.state === 'running') play();
+  else {
+    const deadline = performance.now() + 500;
+    ctx.resume().then(() => { if (performance.now() < deadline) play(); }).catch(() => {});
+  }
+}
 const LAYER = { messenger: 'phoneWrap', notes: 'appNotes', settings: 'appSettings', ourlog: 'appOurlog' };
 const DOCK = { messenger: 'dockMsg', notes: 'dockNotes', settings: 'dockSettings', ourlog: 'homeOurlog' };
 
@@ -34,6 +78,7 @@ export function showNotify({ room, preview }) {
   setHome('notify');
   placeNotify();
   b.classList.add('in');
+  chime('messenger');
 }
 
 /* 알림 배너는 점수 카드(EP 제목·수치) 바로 아래에 띄운다(2026-11-24 플레이테스트 [8] — 상단에 떠서 카드를 가렸다).
@@ -134,6 +179,7 @@ function onPopState() {
 
 /* ── 초기화 ── 독 아이콘 클릭을 거는 곳은 여기 하나뿐 */
 export function initPhone({ onMessenger, onNotes, onSettings, onOurlog }) {
+  for (const type of ['click','keydown','touchend']) document.addEventListener(type,unlockSound,{capture:true,passive:true});
   const A = STRINGS.ui.apps;
   const label = { homeOurlog: A.ourlog, appCal: A.cal, dockCall: A.call, dockMsg: A.msg, dockNotes: A.notes, dockSettings: A.settings };
   Object.keys(label).forEach(id => {

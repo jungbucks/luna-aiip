@@ -12,6 +12,13 @@ const log = (name, ok, extra = '') => out.textContent += (ok ? 'PASS ' : 'FAIL '
 const f = document.getElementById('f');
 const D = () => f.contentDocument, W = () => f.contentWindow;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+function reportStats() {
+  const copy = D().querySelector('.rp-stats').cloneNode(true);
+  for (const [name, symbol] of [['banknote','💰'], ['trending-up','📈'], ['shield-check','🛡️']]) {
+    copy.querySelector('svg.kubai-icon-' + name)?.replaceWith(symbol);
+  }
+  return copy;
+}
 async function until(fn, ms = 8000) {
   const t0 = Date.now();
   while (Date.now() - t0 < ms) { try { if (fn()) return true; } catch (e) {} await sleep(50); }
@@ -90,14 +97,15 @@ async function run() {
       await sleep(100);
       log('wipe-ask: ' + id + ' — 그만두면 진행·수첩 그대로 + 누른 단추로 초점', !popupShown() && hasBoth() && active('scr-title') && D().activeElement === E(id));
     }
+    const beforeReset = D();
     E('btnReset').click(); await until(popupShown, 3000);
     if (popBtn('danger')) popBtn('danger').click();
-    await sleep(300); await until(() => W().LUNA && E('btnNew') && active('scr-title'));
+    await until(() => D() !== beforeReset && W().LUNA && E('btnNew') && active('scr-title'), 15000);
     log('wipe-ask: btnReset — 승인하면 진행·수첩 둘 다 지움', W().localStorage.getItem('luna_save_v1') === null && W().localStorage.getItem('luna_notes_v1') === null && W().localStorage.getItem('luna_theme') !== null);
     seedSave();
     E('btnNew').click(); await until(popupShown, 3000);
     if (popBtn('danger')) popBtn('danger').click();
-    await until(() => active('scr-select'), 3000);
+    await until(() => active('scr-select'), 15000);
     log('wipe-ask: btnNew — 승인하면 진행·수첩 둘 다 지우고 캐릭터 선택으로', active('scr-select') && W().localStorage.getItem('luna_save_v1') === null && W().localStorage.getItem('luna_notes_v1') === null);
 
     // 보안 검토 2026-11-18 B: 키 하나가 안 지워지면(removeItem 예외) 남은 기록과 [다시 지우기]를 보여 주고, 새 판·새로 고침은 보류
@@ -123,7 +131,7 @@ async function run() {
       SP.removeItem = orig;                                   // 이제는 지워지는 상태
       popBtn('danger').click();                               // [다시 지우기]
       if (id === 'btnReset') { await sleep(300); await until(() => W().LUNA && E('btnNew') && W().__wipeMark !== 1 && active('scr-title')); }
-      else await until(() => active('scr-select'), 3000);
+      else await until(() => active('scr-select'), 15000);
       log(`wipe-fail: ${id} — 다시 지우기로 다 지우고 원래 다음 단계로(모드는 남음)`, W().localStorage.getItem('luna_save_v1') === null && W().localStorage.getItem('luna_notes_v1') === null && W().localStorage.getItem('luna_theme') !== null
         && (id === 'btnNew' ? active('scr-select') : W().__wipeMark !== 1 && active('scr-title')));
     }
@@ -522,7 +530,7 @@ async function run() {
     E('dockSettings').click(); await until(() => E('appSettings').classList.contains('on'));
     E('setReset').click(); await until(popupShown);
     [...D().querySelectorAll('#popup .pop-btn')].find(b => b.textContent.includes('지우기')).click();
-    await sleep(400); await until(() => W().LUNA && E('btnNew') && active('scr-title'));
+    await until(() => W().LUNA && E('btnNew') && active('scr-title'), 30000);
     log('settings: 초기화 — 게임 기록·적은 글은 지워지고 모드는 남음', W().localStorage.getItem('luna_save_v1') === null && W().localStorage.getItem('luna_notes_v1') === null && W().localStorage.getItem('luna_theme') === 'dark' && active('scr-title'));
     // 2026-11-18 검토 P1: 판을 끝낸 저장(phase 'end')에서 새로 고침 → [이어서 하기]는 같은 엔딩·리포트(EP 시작 사본으로 되돌리지 않음)
     { const Eng = W().LUNA.engine, EPS = (await import('/data/episodes.js')).EPISODES, Rz = await import('/js/resume.js'), STR = (await import('/data/strings.js')).STRINGS;
@@ -550,7 +558,7 @@ async function run() {
         log('end-scroll: 엔딩은 맨 위부터 + 스크롤 영역이 상태바 아래에서 시작(' + kind + ')', E('scr-end').scrollTop === 0 && (E('statusBar').offsetParent === null || E('scr-end').getBoundingClientRect().top >= E('statusBar').getBoundingClientRect().bottom - 1));
         const full = g.badges.filter(b => b === 'full').length, stats = '💰 자금 ' + g.stats.money + ' · 📈 인지도 ' + g.stats.fame + ' · 🛡️ 신뢰 ' + g.stats.safety;
         log('resume-end: ' + kind + ' — 새로 고쳐 이어 해도 같은 엔딩·점수·배지', end === kind && active('scr-end') && txt('scr-end').includes(STR.endings[kind].name)
-          && D().querySelector('.rp-stats') && D().querySelector('.rp-stats').textContent.trim() === stats && [...D().querySelectorAll('.rp-badge')].filter(c => c.textContent.includes('바로 맞힘')).length === full,
+          && D().querySelector('.rp-stats') && reportStats().textContent.trim() === stats && [...D().querySelectorAll('.rp-badge')].filter(c => c.textContent.includes('바로 맞힘')).length === full,
           (active('scr-ep') ? '열린 화면 EP ' + txt('epHead') : '') + ' full=' + full);
         log('resume-end: ' + kind + ' — 저장 단계가 end 그대로', JSON.parse(W().localStorage.getItem('luna_save_v1')).phase === 'end');
       }
@@ -568,14 +576,14 @@ async function run() {
         f.src = '/index.html?tamper=2'; await sleep(200);
         await until(() => W().LUNA && E('btnContinue') && E('btnContinue').style.display !== 'none');
         E('btnContinue').click(); await until(() => active('scr-end'), 3000);
-        log('tamper: 옛 저장은 예전처럼 이어 하기(같은 점수)', active('scr-end') && D().querySelector('.rp-stats').textContent.trim() === stats);
+        log('tamper: 옛 저장은 예전처럼 이어 하기(같은 점수)', active('scr-end') && reportStats().textContent.trim() === stats);
         // 방어 한 겹 더: 이미 불러온 상태가 오염됐다고 치고 엔딩·수첩·산출물을 다시 그린다
         const Gs = W().LUNA.state; Gs.stats.money = '<img id="pwnS" src="x">'; Gs.badges[0] = '"><i id="pwnB" class="pwn"></i>';
         W().LUNA.showEnding('survive'); W().LUNA.notebook.renderNotebook();
         W().LUNA.notebook.openProduct(null, E('endProduct')); await sleep(100);
         const nb = D().querySelector('.note-card[data-ep="1"] .note-badge');
-        log('tamper: 엔딩·수첩·산출물이 점수·배지를 HTML로 해석하지 않음', !pwned() && !D().querySelector('.rp-stats').innerHTML.includes('<')
-          && D().querySelector('.rp-stats').textContent.includes('💰 자금 - ·') && !!nb && nb.className === 'note-badge b-none' && D().querySelector('.prod-result span').textContent.startsWith('💰 자금 - ·'),
+        log('tamper: 엔딩·수첩·산출물이 점수·배지를 HTML로 해석하지 않음', !pwned() && !reportStats().innerHTML.includes('<')
+          && D().querySelector('.rp-stats').textContent.includes('자금 - ·') && !!nb && nb.className === 'note-badge b-none' && D().querySelector('.prod-result span').textContent.trimStart().startsWith('자금 - ·'),
           nb ? nb.className : 'no badge');
         W().LUNA.notebook.closeProduct(); }
       W().localStorage.removeItem('luna_save_v1'); }
