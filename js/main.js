@@ -31,20 +31,34 @@ function show(id) {
 /* ── 스탯바 (카운트업 연출 — ROADMAP #2. 규칙 계산 아님, 표시만) ── */
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const shownStats = {};      // 마지막으로 화면에 그린 값
+const statFrames = new WeakMap();
 let shownBadges = [];
 
 function animateStat(el, from, to) {
-  if (REDUCED || from === to || from == null) { el.textContent = to; return; }
+  // 이전 숫자 연출이 뒤늦게 실제 값을 덮어쓰지 않게 한다.
+  if (statFrames.has(el)) {
+    cancelAnimationFrame(statFrames.get(el));
+    statFrames.delete(el);
+  }
+  // 자금이 바닥나거나 회복될 때는 '바닥' 표시와 숫자가 한 번에 바뀐다.
+  if (REDUCED || from === to || from == null || (el.id === 'stMoney' && (to === 0 || from === 0))) {
+    el.classList.remove('st-up', 'st-down');
+    el.textContent = to;
+    return;
+  }
   el.classList.remove('st-up', 'st-down'); void el.offsetWidth;
   el.classList.add(to < from ? 'st-down' : 'st-up');
   const t0 = performance.now(), dur = 400;
   const tick = now => {
     const p = Math.min(1, (now - t0) / dur);
     el.textContent = Math.round(from + (to - from) * p);
-    if (p < 1) requestAnimationFrame(tick);
-    else setTimeout(() => el.classList.remove('st-up', 'st-down'), 250);
+    if (p < 1) statFrames.set(el, requestAnimationFrame(tick));
+    else {
+      statFrames.delete(el);
+      setTimeout(() => { if (!statFrames.has(el)) el.classList.remove('st-up', 'st-down'); }, 250);
+    }
   };
-  requestAnimationFrame(tick);
+  statFrames.set(el, requestAnimationFrame(tick));
 }
 
 function updateStatbar() {
@@ -279,6 +293,13 @@ function warnZero(m) { if (m.zero && m.lost > 0) sysLine(STRINGS.moneyZero.now);
 
 function showWrongPopup() {
   const w = ep().choices.wrong;
+  function forecast(delta) {
+    const preview = { stats: { ...G.stats } };
+    engine.applyDelta(preview, delta);
+    const { money, fame, safety } = preview.stats;
+    const crisis = engine.checkCrisis(preview);
+    return `자금 ${money} · 인지도 ${fame} · 신뢰 ${safety}${crisis ? ' → 위기 점검 후 ' + preview.stats.safety : ''}`;
+  }
   setExpression('shock');
   const buttons = [];
   if (!G.retryUsed) buttons.push({ label: '다시 선택하기 (대가 절반)', cls: 'ghost', cb: retryFlow });
@@ -287,7 +308,10 @@ function showWrongPopup() {
     title: w.popup.title,
     html: `<p class="analogy">${esc(w.popup.analogy)}</p>
       <p class="delta">${deltaLine(w.delta, zeroNote(engine.moneyLoss(G, w.delta), false))}</p>
-      <p class="lesson">📚 배운 것: ${esc(w.popup.lesson)}</p>`,
+      <p class="lesson">📚 배운 것: ${esc(w.popup.lesson)}</p>
+      ${G.retryUsed ? '' : `<details class="cost-preview"><summary>두 선택의 대가 비교하기</summary>
+        <p><strong>다시 선택하기 직전</strong><br>${forecast(engine.halfDelta(w.delta))}</p>
+        <p><strong>그대로 진행할 때</strong><br>${forecast(w.delta)}</p></details>`}`,
     buttons, face: true,
   });
 }
@@ -363,6 +387,19 @@ function quizThen(next) {
 }
 
 /* ── 브릿지(정산) → 다음 EP / 엔딩 ── 한 EP에 한 번만(💰+10). 알림 카드·ourlog 닫기 어느 길로 두 번 와도 다음 enterEp까지 무시 */
+function monthlyReport() {
+  const start = G.epStart?.stats;
+  const rows = [['money','자금'],['fame','인지도'],['safety','신뢰']].map(([key,label]) => {
+    const was = start?.[key], now = G.stats[key];
+    return `<div><dt>${label}</dt><dd>${was == null ? '' : esc(String(was))+' → '}${esc(String(now))}</dd></div>`;
+  }).join('');
+  const risk = G.crisisCount >= 2 ? '위기 점검을 두 번 이상 했어요. 남은 편에서 신뢰를 얼마나 회복할 수 있을까요?'
+    : G.crisisCount === 1 ? '위기 점검을 한 번 더 받으면 위기 엔딩이에요. 신뢰가 0이 되지 않게 지켜 보세요.'
+    : G.broke ? '다음 편에는 인지도와 신뢰 보상이 절반이에요. 정산 전까지 자금을 남겨 보세요.'
+    : '신뢰가 0이 되면 위기 점검 회의가 열려요.';
+  return `<details class="cost-preview monthly-report"><summary>EP${G.ep} 경영 성적표 · 위기 점검 ${G.crisisCount || 0}회</summary>
+    <dl>${rows}</dl><p>${risk}</p></details>`;
+}
 function bridge() {
   if (settled) return;
   settled = true;
@@ -375,6 +412,7 @@ function bridge() {
     return endingScene(end);
   }
   const next = EPISODES[G.ep];   // 다음 EP (0-index라 현재 ep가 곧 다음)
+  const report = monthlyReport();
   /* 정산이 끝난 순간 다음 EP의 시작 지점으로 저장(2026-11-24 플레이테스트 [2]) — 예전엔 [EP 시작] 단추를 눌러야 저장돼서
      이 팝업에서 새로 고치면 방금 끝낸 EP 처음으로 돌아가 배지·점수가 사라졌다. 정산은 이 사본에 이미 들어 있어 두 번 들어가지 않는다 */
   engine.nextEp(G); resume.markEpStart(G); store.save(G, 'ep');
@@ -382,7 +420,7 @@ function bridge() {
   const zero = broke ? `<p class="money-zero"><b>${esc(B.who)}</b>: ${esc(B.text)}</p><p class="money-zero">${esc(B.rule)}</p>` : '';
   showPopup({
     title: STRINGS.bridgeSettle,
-    html: `${zero}<p>${esc(STRINGS.bridgeNext(next)).replace(/\n/g, '<br>')}</p>`,
+    html: `${zero}${report}<p>${esc(STRINGS.bridgeNext(next)).replace(/\n/g, '<br>')}</p>`,
     buttons: [{ label: `EP${next.id} 시작 →`, cb: enterEp }],
   });
 }

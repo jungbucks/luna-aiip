@@ -222,6 +222,13 @@ button.tap-hint{display:block;background:none;border:0;padding:2px 0;font-weight
 .pop-face .idol-svg{display:block;width:92px;margin:-4px auto 4px;animation:none}
 .pop-title{font-size:18px;font-weight:800;line-height:1.45;margin-bottom:10px;text-align:center}
 .pop-body p{margin-bottom:10px;font-size:15.5px}
+.cost-preview{background:var(--chip);border:1px solid var(--edge);border-radius:14px;padding:0 12px;font-variant-numeric:tabular-nums}
+.cost-preview summary{cursor:pointer;min-height:44px;padding:11px 0;font-weight:700}
+.cost-preview p+p{border-top:1px solid var(--edge);padding-top:10px}
+.monthly-report{margin-bottom:12px}
+.monthly-report dl{margin:0 0 10px}
+.monthly-report dl div{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-top:1px solid var(--edge)}
+.monthly-report dd{margin:0;font-weight:700}
 .pop-body .analogy{background:var(--chip);border:1px solid var(--edge);padding:10px 13px;border-radius:14px;color:var(--dim)}
 .pop-body .delta{font-weight:800;font-size:16px;text-align:center}
 .pop-body .delta .dl.up{color:var(--good)}

@@ -121,11 +121,15 @@ async function run() {
       const inp = E('noteInput'); inp.value = '구독은 듣는 권리이고 학습은 따로 허락이 필요하다'; inp.dispatchEvent(new (W().Event)('input', { bubbles: true })); await sleep(50); E('noteSave').click();
       if (await until(() => !E('olNotice').hidden, 4000)) E('olSkip').click();
       await until(() => popupShown() && ptitle().includes('정산'));
+      D().querySelector('.monthly-report summary').click();
+      log('EP1 성적표에 정산 후 실제 자금 표시', D().querySelector('.monthly-report dd').innerText.endsWith('10') && D().querySelector('.monthly-report summary').innerText.includes('EP1'));
       log('[2] 정산 문구: 과거형("이번 달 한때 통장이 바닥났어요") + 보상 절반 안내, 이때 자금 10·꼬리표 사라짐', pbody().includes('이번 달 한때 통장이 바닥났어요') && pbody().includes('다음 편에서는 정답을 골라도 📈·🛡️ 보상이 절반만 들어와요.')
         && W().LUNA.state.stats.money === 10 && W().LUNA.state.broke === true && zeroTag() === '/', pbody().slice(0, 90) + ' / ' + zeroTag()); }
     { await boot({ ep: 1, stats: { money: 15, fame: 20, safety: 70 } });   // 다시 선택(절반 -15 → 딱 0) → 정답(이미 0)
       await story(); await toChoices();
       pick('wrong'); await until(() => popupShown() && pbtns().length === 2);
+      D().querySelector('.cost-preview summary').click();
+      log('재선택 비용 미리보기는 자금 0을 예측하고 실제 자금은 유지', D().querySelector('.cost-preview p').innerText.includes('자금 0') && W().LUNA.state.stats.money === 15);
       await press(() => pbtns().find(b => b.textContent.includes('다시 선택')));
       await until(() => !popupShown() && !!D().querySelector('#chatChoices .choice-btn[data-k="right"]'));
       const sys = [...D().querySelectorAll('#chatLog .msg-sys')].map(x => x.textContent);
@@ -147,6 +151,7 @@ async function run() {
     { await boot({ ep: 2, stats: { money: 50, fame: 20, safety: 15 }, badges: ['half', null, null, null, null, null], wrongs: [1] });
       await story(); await toChoices();
       pick('wrong'); await until(() => popupShown() && pbtns().length === 2);
+      log('위기 점검 전후 신뢰를 보여 주고 선택 전 상태 유지', D().querySelector('.cost-preview p:last-child').textContent.includes('신뢰 0 → 위기 점검 후 30') && W().LUNA.state.stats.safety === 15);
       await press(() => pbtns().find(b => b.textContent.includes('대가를 치르고')));
       await until(() => active('scr-court'));
       const list = k => D().querySelector('#scr-court .rv-list[data-kind="' + k + '"]');
