@@ -54,19 +54,52 @@ try {
     }
     assert.ok(await page.locator('.statbar').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
     assert.deepEqual(await page.evaluate(()=>window.tones),[[784,'running'],[1047,'running']]);
+
     await page.evaluate(async()=>{
       const feed=await import('./js/ui/ourlog.js');
       feed.offer({ep:1,badges:['full'],stats:{fame:20}}, {onDone(){}});
     });
     assert.deepEqual(await page.evaluate(()=>window.tones.slice(2)),[[659,'running'],[831,'running'],[988,'running']]);
     await page.click('#olSkip');
+    await page.click('#notifBanner');
+    await page.waitForFunction(()=>window.tones.length>5, null, {timeout:5000});
+    assert.equal(await page.evaluate(()=>window.tones[5][0]),880);
+    await page.click('#msgBack');
     await page.evaluate(async()=>{(await import('./js/ui/settings.js')).openSettings();});
+    const before=await page.evaluate(()=>window.tones.length);
+    await page.click('#testSound');
+    assert.equal(await page.evaluate(()=>window.tones.length),before+2);
     await page.click('#setSound');
     await page.evaluate(async()=>{(await import('./js/ui/phone.js')).chime('ourlog');});
-    assert.equal(await page.evaluate(()=>window.tones.length),5);
+    assert.equal(await page.evaluate(()=>window.tones.length),before+2);
     await page.reload();
     assert.equal(await page.evaluate(async()=>(await import('./js/ui/phone.js')).soundEnabled()),false);
-    console.log(width, 'PASS', gap);
+    const peaks=await page.evaluate(async()=>{
+      const result=[];
+      for (const kind of ['messenger','ourlog','bubble']) {
+        // Render independently of the headless browser's audio device.
+        const ctx=new OfflineAudioContext(1,44100,44100);
+        const original=window.AudioContext;
+        try {
+          window.AudioContext=function(){return new Proxy(ctx,{
+            get(target,key){
+              if(key==='state') return 'running';
+              const value=target[key];
+              return typeof value==='function'?value.bind(target):value;
+            }
+          })};
+          const phone=await import('./js/ui/phone.js?render='+kind);
+          phone.setSound(true);
+          phone.chime(kind);
+          const buffer=await ctx.startRendering();
+          result.push(Math.max(...buffer.getChannelData(0)));
+          phone.setSound(false);
+        } finally {window.AudioContext=original}
+      }
+      return result;
+    });
+    assert.ok(peaks[0]>.18 && peaks[1]>.18 && peaks[2]>.09 && peaks.every(p=>p<.5));
+    console.log(width, 'PASS', gap,peaks);
     await page.close();
   }
 } finally {

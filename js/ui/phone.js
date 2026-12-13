@@ -22,28 +22,38 @@ export function setSound(on) {
   try { localStorage.setItem(soundKey, on ? 'on' : 'off'); } catch {}
   if (on) unlockSound();
 }
+let lastBubble = -Infinity;
 export function chime(app) {
-  if (!sound || document.hidden || !audio) return;
+  if (!sound || document.hidden) return;
+  if (!audio || audio.state === 'closed') unlockSound();
+  if (!audio) return;
   const ctx = audio;
   const play = () => {
     if (!sound || document.hidden || ctx.state !== 'running') return;
-    const notes = app === 'ourlog' ? [659.25, 830.61, 987.77] : [783.99, 1046.5];
+    const bubble = app === 'bubble';
+    if (bubble && performance.now() - lastBubble < 350) return;
+    if (bubble) lastBubble = performance.now();
+    const notes = bubble ? [880] : app === 'ourlog' ? [659.25, 830.61, 987.77] : [783.99, 1046.5];
     const now = ctx.currentTime;
     notes.forEach((hz, i) => {
       const osc = ctx.createOscillator(), gain = ctx.createGain();
       const at = now + i * (app === 'ourlog' ? .085 : .12);
       osc.frequency.value = hz;
+      if (bubble) osc.frequency.exponentialRampToValueAtTime(620, at + .085);
+      const peak = bubble ? .105 : .21;
+      const end = at + (bubble ? .13 : .36);
       gain.gain.setValueAtTime(0, at);
-      gain.gain.linearRampToValueAtTime(.075, at + .009);
-      gain.gain.exponentialRampToValueAtTime(.0001, at + .22);
+      gain.gain.linearRampToValueAtTime(peak, at + .009);
+      gain.gain.linearRampToValueAtTime(peak * .55, at + (bubble ? .035 : .08));
+      gain.gain.exponentialRampToValueAtTime(.0001, end);
       osc.connect(gain).connect(ctx.destination);
       osc.start(at);
-      osc.stop(at + .23);
+      osc.stop(end + .01);
     });
   };
   if (ctx.state === 'running') play();
   else {
-    const deadline = performance.now() + 500;
+    const deadline = performance.now() + 1200;
     ctx.resume().then(() => { if (performance.now() < deadline) play(); }).catch(() => {});
   }
 }

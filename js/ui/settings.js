@@ -19,6 +19,7 @@ function render() {
     </div>
     <div class="set-group">
       <button type="button" class="set-row" id="setSound" aria-pressed="${soundEnabled()}">알림 소리 · ${soundEnabled()?'켜짐':'꺼짐'}</button>
+      ${soundEnabled() ? '<button type="button" class="set-row" id="testSound">메신저 알림음 들어보기</button>' : ''}
     </div>
     <div class="set-group">
       <button type="button" class="set-row danger" id="setReset">${esc(S.reset)}</button>
@@ -27,6 +28,7 @@ function render() {
   $('settingsBody').querySelectorAll('[data-theme-pref]').forEach(b => {
     b.onclick = () => { setThemePref(b.dataset.themePref); render(); $('settingsBody').querySelector(`[data-theme-pref="${b.dataset.themePref}"]`).focus(); };
   });
+  if ($('testSound')) $('testSound').onclick = () => chime('messenger');
   $('setSound').onclick = () => {
     setSound(!soundEnabled());
     render();

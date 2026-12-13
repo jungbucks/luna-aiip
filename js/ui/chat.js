@@ -1,4 +1,5 @@
 import { withIcons } from './icons.js';
+import { chime } from './phone.js';
 /* chat.js — 메신저 대화 렌더 (SPEC §7-3, v0.6 루나폰).
    메신저가 열리면 채팅이 자동 재생된다 — 타이핑 "···" 500ms → 대사 확정 → 700ms 뒤 다음 메시지 자동. 탭 = 빨리 감기.
    v0.6: 한국 단톡방 문법(이름·프로필이 위, 이어 말하면 생략, 묶음 끝에 시각, 맨 위 날짜 칩) + 항상 남는 입력창 + 내 답장 말풍선.
@@ -81,6 +82,7 @@ function finalizeMsg() {
   const m = msgs[idx++];
   typingEl.classList.remove('typing');
   typingEl.querySelector('.bubble').innerHTML = esc(m.text);
+  if (logEl.closest('#phoneWrap.on')) chime('bubble');
   if (idx >= msgs.length || msgs[idx].who !== m.who || msgs[idx].to) {   // 묶음의 마지막 말풍선 옆에만 시각
     typingEl.querySelector('.row').insertAdjacentHTML('beforeend', `<span class="tm">${nowLabel()}</span>`);
   }
