@@ -313,3 +313,9 @@ button.tap-hint{display:block;background:none;border:0;padding:2px 0;font-weight
 .dl .kubai-line{color:inherit;--kl-light:currentColor}
 
 .bd-full .kubai-line,.bd-half .kubai-line{color:var(--gold);--kl-light:currentColor}
+
+#saveNotice:not([hidden]){
+  flex:none;position:relative;z-index:41;padding:6px 15px max(9px,env(safe-area-inset-bottom));
+  font-size:13px;line-height:1.45;font-weight:700;word-break:keep-all;color:#361d06;background:#ffe5a6;
+}
+@media(min-width:521px) and (min-height:600px){#saveNotice:not([hidden]){padding:6px 22px 17px}}

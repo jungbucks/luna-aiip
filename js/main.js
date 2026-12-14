@@ -29,6 +29,25 @@ document.querySelectorAll('[data-stat-icon]').forEach(el => {
 const $ = id => document.getElementById(id);
 const ep = () => EPISODES[G.ep - 1];
 
+// 수첩과 진행은 별개 키다. 한쪽의 저장 성공이 다른 쪽의 실패 안내를 지우면 안 된다.
+let gameSave = 'saved', notesOK = true;
+function showSaveStatus() {
+  const banner = $('saveNotice');
+  const missing = [gameSave === 'unavailable' && '진행', !notesOK && '수첩'].filter(Boolean);
+  const text = gameSave === 'stale' ? '다른 탭에서 새 게임이 시작됐어요. 새로고침한 뒤 이어서 진행해 주세요.'
+    : missing.length ? missing.join(' · ') + ' 저장 실패 · 최근 내용은 이 창에만 남아 있어요.' : '';
+  if (banner.textContent !== text) banner.textContent = text;
+  banner.hidden = !text;
+}
+function saveGame(phase) {
+  gameSave = store.save(G, phase);
+  showSaveStatus();
+}
+function noteSaved(ok) {
+  notesOK = ok;
+  if (store.isStale()) gameSave = 'stale';
+  showSaveStatus();
+}
 function show(id) {
   document.querySelectorAll('.scr').forEach(s => s.classList.toggle('active', s.id === id));
 }
@@ -97,7 +116,7 @@ function boot() {
   applyTheme(); watchSystemTheme();
   phone.initPhone({ onMessenger: openMessenger, onNotes: openNotebook, onSettings: openSettings, onOurlog: ourlog.openFeed }); phone.startClock();
   initSettings({ onReset: () => resetAll('setReset') });
-  initNotebook({ getState: () => G });
+  initNotebook({ getState: () => G, noteSaved });
   ourlog.initOurlog({ getState: () => G });
   $('btnTheme').onclick = toggleTheme;
   $('lockApp').textContent = STRINGS.ui.lockApp; $('lockNow').textContent = STRINGS.ui.lockNow;
@@ -143,6 +162,11 @@ function askWipe(btnId, title, ask, no, yes, onYes) {
 /* 게임 기록·적은 글을 각각 지우고 확인한다(보안 검토 2026-11-18 B). 다 지워졌을 때만 then()(새 판·새로 고침).
    하나라도 남으면 남은 것을 알리고 [다시 지우기]를 준다 — 그만두면 누른 단추(backId)로 초점을 돌려준다 */
 function wipeThen(then, backId) {
+  if (store.isStale()) {
+    gameSave = 'stale';
+    showSaveStatus();
+    return;
+  }
   const W = STRINGS.ui.wipeFail, left = [];
   if (!store.clear()) left.push(W.save);
   if (!clearNotes()) left.push(W.notes);
@@ -157,6 +181,7 @@ function wipeThen(then, backId) {
 
 function startNew() {
   wipeThen(() => {
+    gameSave = 'saved'; notesOK = true; showSaveStatus();
     G = engine.newGame();
     show('scr-select');
     $('selRow').querySelector('.sel-card').focus();   // 키보드로 바로 고를 수 있게
@@ -179,12 +204,12 @@ function applyIdol(key) {
 function pickIdol(key) {
   G.idol = key;
   applyIdol(key);
-  store.save(G, 'intro');
+  saveGame('intro');
   intro(0);
 }
 
 function intro(i) {
-  if (i >= STRINGS.intro.length) { store.save(G, 'ep'); enterEp(); return; }
+  if (i >= STRINGS.intro.length) { enterEp(); return; }
   const c = STRINGS.intro[i];
   $('introCard').innerHTML = `<div class="intro-emoji">${sceneIcon(c.emoji)}</div><p>${esc(withFollowers(c.text, 1)).replace(/\n/g, '<br>')}</p>
     <button type="button" class="tap-hint" id="introNext">눌러서 계속 (${i + 1}/${STRINGS.intro.length})</button>`;
@@ -200,7 +225,7 @@ let settled = false;       // 이 EP의 정산(bridge)을 이미 했는가 — �
 let choiceKeys = ['wrong', 'right', 'info'];   // 이 EP의 선택지 순서(enterEp에서 섞는다)
 
 function enterEp() {
-  resume.markEpStart(G); store.save(G, 'ep');   // 이어 하기 시작점(2026-11-14 — 선택·퀴즈·정산 중 새로 고침해도 점수가 두 번 들어가지 않게)
+  resume.markEpStart(G); saveGame('ep');   // 이어 하기 시작점(2026-11-14 — 선택·퀴즈·정산 중 새로 고침해도 점수가 두 번 들어가지 않게)
   updateStatbar();
   autoExpression(G);
   $('epHead').innerHTML = esc(T(`EP${G.ep} 「${ep().title}」 — `)) + rightIcon(ep()) + ' ' + esc(ep().right);
@@ -315,7 +340,7 @@ function retryFlow() {
   undoLastMine(STRINGS.ui.rethink);
   const m = engine.moneyLoss(G, engine.halfDelta(ep().choices.wrong.delta));
   const ev = engine.chooseWrongRetry(G, G.ep, ep().choices.wrong.delta);
-  store.save(G, 'ep');
+  saveGame('ep');
   updateStatbar(); autoExpression(G); warnZero(m);
   if (ev) return crisisScene(choicesPhase);
   choicesPhase();   // 오답 비활성 상태로 재선택
@@ -324,7 +349,7 @@ function retryFlow() {
 function acceptFlow() {
   const m = engine.moneyLoss(G, ep().choices.wrong.delta);
   const ev = engine.chooseWrongAccept(G, G.ep, ep().choices.wrong.delta);
-  store.save(G, 'ep');
+  saveGame('ep');
   updateStatbar(); autoExpression(G); warnZero(m);
   if (ev) return crisisScene(() => quizThen(noteStep));   // 위기 점검 회의 뒤에도 이 편을 끝까지 배운다(2026-11-20)
   quizThen(noteStep);
@@ -335,7 +360,7 @@ function rightFlow() {
   const got = engine.rightDeltaFor(G, r.delta), halved = !!G.broke;   // 통장이 바닥난 다음 편이면 보상 절반(engine) — 실제로 들어온 값을 보여 준다
   const m = engine.moneyLoss(G, got);   // 정답의 비용도 0에서 멈춘다 — 실제로 빠진 양을 알린다
   engine.chooseRight(G, G.ep, r.delta);
-  store.save(G, 'ep');
+  saveGame('ep');
   updateStatbar(); warnZero(m);
   setExpression('happy');
   showPopup({
@@ -373,7 +398,7 @@ function quizThen(next) {
     showPopup({
       title: correct ? S.right : S.wrong, titleCls: correct ? 'ok' : 'warn',
       html: `<p class="quiz-ans">${esc(S.answer(item.a))}</p><p>${esc(item.exp)}</p>`,
-      buttons: [last ? { label: S.cont, cb: () => { quiz.record(G, G.ep, quiz.scoreOf(correctN)); store.save(G, 'ep'); next(); } }
+      buttons: [last ? { label: S.cont, cb: () => { quiz.record(G, G.ep, quiz.scoreOf(correctN)); saveGame('ep'); next(); } }
         : { label: S.next, cb: () => ask(i + 1) }],
       guardMs: QUIZ_GUARD_MS,
     });
@@ -399,18 +424,17 @@ function bridge() {
   if (settled) return;
   settled = true;
   const broke = engine.settle(G);   // 정산 직전 💰 0 = 통장 바닥(예전 검사는 +10 뒤에 봐서 한 번도 뜨지 않았다, 2026-11-20)
-  store.save(G, 'ep');
   updateStatbar();
   if (G.ep === 6) {
     const end = engine.judgeEnding(G);
-    store.save(G, 'end');
+    saveGame('end');
     return endingScene(end);
   }
   const next = EPISODES[G.ep];   // 다음 EP (0-index라 현재 ep가 곧 다음)
   const report = monthlyReport();
   /* 정산이 끝난 순간 다음 EP의 시작 지점으로 저장(2026-11-24 플레이테스트 [2]) — 예전엔 [EP 시작] 단추를 눌러야 저장돼서
      이 팝업에서 새로 고치면 방금 끝낸 EP 처음으로 돌아가 배지·점수가 사라졌다. 정산은 이 사본에 이미 들어 있어 두 번 들어가지 않는다 */
-  engine.nextEp(G); resume.markEpStart(G); store.save(G, 'ep');
+  engine.nextEp(G); resume.markEpStart(G); saveGame('ep');
   const B = STRINGS.broke;
   const zero = broke ? `<p class="money-zero"><b>${esc(B.who)}</b>: ${esc(B.text)}</p><p class="money-zero">${esc(B.rule)}</p>` : '';
   showPopup({
@@ -425,7 +449,7 @@ function crisisScene(contCb) {
   setExpression('panic');
   show('scr-court');
   renderCrisis(G, () => {
-    store.save(G, 'ep');
+    saveGame('ep');
     updateStatbar(); autoExpression(G);
     show('scr-ep');
     contCb();

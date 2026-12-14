@@ -14,6 +14,7 @@ import { getNote, saveNote, isValid, noteIssue, MIN_LEN, MAX_LEN, buildProductTe
 
 const $ = id => document.getElementById(id);
 let getState = () => null;
+let noteSaved = () => {};
 let writing = null;         // { epId, done } — done이 있으면 "적어야 다음으로"(퀴즈 뒤), 없으면 고치기
 let productResult = null;   // 산출물에 적을 결과 이름(엔딩에서 열면 엔딩 이름)
 let productOpener = null;   // 산출물을 연 버튼 — 닫으면 여기로 초점을 돌려준다
@@ -28,6 +29,7 @@ const badgeCls = b => (Object.prototype.hasOwnProperty.call(BADGE_CLS, b) ? BADG
 
 export function initNotebook(opts) {
   getState = opts.getState;
+  noteSaved = opts.noteSaved || (() => {});
   $('notesTitle').textContent = STRINGS.ui.notes.title;
   $('prodTitle').textContent = STRINGS.ui.product.title;
   $('btnPrint').textContent = STRINGS.ui.product.print;
@@ -99,7 +101,7 @@ function bindWriteCard() {
   input.oninput = refresh;
   save.onclick = () => {
     if (!isValid(input.value)) return;
-    saveNote(writing.epId, input.value);      // 저장소를 못 써도 그 판에서는 메모리 사본으로 보인다
+    noteSaved(saveNote(writing.epId, input.value));      // 저장소를 못 써도 그 판에서는 메모리 사본으로 보인다
     const done = writing.done;
     writing = null;
     if (done) { lockApps(false); closeApp('notes', false); done(); }
